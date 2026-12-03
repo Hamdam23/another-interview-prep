@@ -1,0 +1,97 @@
+# English section headings: chapter<TAB>Russian heading<TAB>English heading
+1	Объекты, контракты и модель ООП	Objects, contracts and the OOP model
+1	Правила языка и числовые типы	Language rules and numeric types
+1	Текст и стандартные типы значений	Text and standard value types
+1	Обобщения и типобезопасность	Generics and type safety
+1	Исключения и управление ресурсами	Exceptions and resource management
+1	Функциональный Java и обработка данных	Functional Java and data processing
+1	Механизмы платформы и развитие Java	Platform mechanisms and Java's evolution
+2	Контракты коллекций и выбор структуры	Collection contracts and choosing a structure
+2	Списки, обход и поиск	Lists, iteration and search
+2	Хэширование, множества и карты	Hashing, sets and maps
+2	Очереди и задачи с приоритетом	Queues and priority tasks
+2	Конкурентные коллекции и наследие API	Concurrent collections and legacy APIs
+3	Устройство памяти и жизненный цикл классов	Memory layout and class lifecycle
+3	Исполнение кода и измерения	Code execution and measurement
+3	Достижимость и работа сборщиков	Reachability and how collectors work
+3	Диагностика памяти, пауз и падений	Diagnosing memory, pauses and crashes
+4	Байты, символы и ресурсы	Bytes, characters and resources
+4	Файлы и границы памяти	Files and memory limits
+4	NIO, буферы и сетевые соединения	NIO, buffers and network connections
+4	HTTP, TLS и DNS в Java-приложении	HTTP, TLS and DNS in a Java application
+5	Потоки и их жизненный цикл	Threads and their lifecycle
+5	Модель памяти и согласованное состояние	The memory model and consistent state
+5	Блокировки, координация и контекст	Locks, coordination and context
+5	Выполнение, результаты и отмена задач	Running tasks, results and cancellation
+5	Масштабирование и диагностика	Scaling and diagnostics
+6	SQL: строки, связи и ограничения	SQL: rows, relations and constraints
+6	Индексы, планы и постраничное чтение	Indexes, plans and paging
+6	Транзакции, конкуренция и сохранность данных	Transactions, concurrency and data safety
+6	Схема и эксплуатация	Schema and operations
+6	Java и ORM: контекст, связи и стоимость запросов	Java and ORM: context, relations and query cost
+7	Контейнер, зависимости и конфигурация	The container, dependencies and configuration
+7	Прокси, транзакции и доступ к данным	Proxies, transactions and data access
+7	Асинхронность, события и кэш	Async, events and caching
+7	Веб-слой и HTTP-клиенты	The web layer and HTTP clients
+7	Безопасность и аутентификация	Security and authentication
+7	Эксплуатация и наблюдаемость	Operations and observability
+8	Стратегия и качество проверок	Strategy and quality of checks
+8	JUnit, Mockito и проверка чистой логики	JUnit, Mockito and testing pure logic
+8	Spring, БД и внешние контракты	Spring, the database and external contracts
+8	Асинхронность и воспроизводимость	Async and reproducibility
+8	Нагрузка и производительность	Load and performance
+9	Идентичность и доступ	Identity and access
+9	Недоверенные данные и браузер	Untrusted data and the browser
+9	Секреты, ресурсы и зависимости	Secrets, resources and dependencies
+10	Модель журнала, хранение и клиентский протокол	The log model, storage and client protocol
+10	Публикация, репликация и транзакционные границы	Publishing, replication and transactional boundaries
+10	Обработка, ребалансировка и управление позицией	Processing, rebalancing and position management
+10	Ошибки, повторная доставка и проверка восстановления	Errors, redelivery and recovery testing
+11	Архитектура и границы сервисов	Architecture and service boundaries
+11	HTTP и эволюция контрактов	HTTP and contract evolution
+11	Сетевые отказы и ограничение нагрузки	Network failures and load limiting
+11	Устойчивые бизнес-процессы и события	Reliable business processes and events
+11	Наблюдаемость и диагностика	Observability and diagnostics
+12	Принципы SOLID	SOLID principles
+12	Паттерны проектирования	Design patterns
+12	System Design	System Design
+12	Инфраструктура и DevOps	Infrastructure and DevOps
+12	System Design: практика	System Design: practice
+12	Распределённые системы и сети	Distributed systems and networking
+12	Границы и контракты Java-приложения	Boundaries and contracts of a Java application
+13	Git и управление зависимостями	Git and dependency management
+13	Диагностика Linux	Linux diagnostics
+13	Командный процесс	Team process
+13	Наблюдаемость и выпуск	Observability and release
+13	Разбор истории и воспроизводимая сборка	History analysis and reproducible builds
+13	Совместимость релиза и диагностика	Release compatibility and diagnostics
+14	Подход к решению и оценка сложности	Approach and complexity
+14	Массивы, строки и стандартные коллекции	Arrays, strings and standard collections
+14	Окно, префиксные суммы и интервалы	Sliding window, prefix sums and intervals
+14	Связные списки, деревья и графы	Linked lists, trees and graphs
+14	Динамическое программирование и жадный выбор	Dynamic programming and greedy choice
+14	Состояние, конкурентность и кэш	State, concurrency and caching
+14	Практика SQL	SQL practice
+15	Подход к ревью и обсуждение замечаний	Approaching a review and discussing comments
+15	Контракты Java и работа с коллекциями	Java contracts and collections
+15	Конкурентность, ресурсы и время жизни задач	Concurrency, resources and task lifetime
+15	Доступ к данным и внешние API	Data access and external APIs
+16	Владение ресурсами и выполнение задач	Resource ownership and task execution
+16	Гонки при публикации и кэшировании	Races in publishing and caching
+16	Конкурентная запись и выборка из БД	Concurrent writes and database reads
+16	Потоковая обработка и память	Stream processing and memory
+16	Контекст выполнения, блокировки и вычисления	Execution context, locks and computation
+17	Доступ и доверие к запросу	Access and trusting the request
+17	Данные, файлы и диагностика	Data, files and diagnostics
+17	Завершение операций и фоновые задачи	Completing operations and background tasks
+18	Язык, значения и коллекции	Language, values and collections
+18	Видимость, конкуренция и ожидания	Visibility, concurrency and waiting
+18	SQL, изоляция и ORM	SQL, isolation and ORM
+18	Границы Spring-транзакций	Spring transaction boundaries
+18	Сбои между системами и эксплуатация	Failures between systems and operations
+19	Рассказ о профессиональном опыте	Talking about your experience
+19	Совместная работа и ответственность	Teamwork and ownership
+19	Ожидания от следующей работы	Expectations for your next job
+19	Разбор production-инцидента	Walking through a production incident
+19	Личный вклад и работа с неопределённостью	Personal contribution and handling uncertainty
+19	Ревью, передача знаний и инциденты	Reviews, knowledge sharing and incidents

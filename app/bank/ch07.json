@@ -1,0 +1,822 @@
+{
+ "chapter": 7,
+ "file": "spring-framework.md",
+ "questions": {
+  "7.1": {
+   "id": "7.1",
+   "chapter": 7,
+   "num": 1,
+   "pos": 1,
+   "order": 254,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Inversion of Control (IoC) and Dependency Injection (DI)",
+   "titleRu": "Инверсия контроля (IoC) и Внедрение зависимостей (DI)",
+   "prevId": null,
+   "nextId": "7.2",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#1-инверсия-контроля-ioc-и-внедрение-зависимостей-di",
+   "bodyRu": "**Инверсия контроля (Inversion of Control, IoC)** — это архитектурный принцип, при котором управление потоком выполнения программы передается внешнему фреймворку, а не осуществляется самим пользовательским кодом. В традиционном подходе объекты сами создают свои зависимости, что приводит к сильной связности (tight coupling). При использовании IoC фреймворк берет на себя ответственность за создание объектов и управление их жизненным циклом.\n\n**Внедрение зависимостей (Dependency Injection, DI)** — это конкретный паттерн реализации IoC. Суть DI заключается в том, что зависимости передаются объекту извне (контейнером), а не создаются внутри него самого.\n\nВ Spring Framework DI реализуется через IoC-контейнер, который внедряет зависимости тремя основными способами:\n\n1. **Через конструктор (Constructor Injection)** — предпочтительный способ: зависимости можно объявить `final`, объект нельзя создать в неполном состоянии, а в юнит-тесте зависимости передаются явно, без рефлексии. Побочный плюс — циклическая зависимость через конструкторы валится сразу при старте приложения, а не в рантайме.\n2. **Через сеттер (Setter Injection)** — используется для опциональных зависимостей, которые можно поменять после создания объекта.\n3. **Через поле (Field Injection)** — осуществляется с помощью Reflection API. Не рекомендуется: зависимости скрыты (по сигнатуре класса не видно, что ему нужно), поле нельзя сделать `final`, а в тесте его придётся заполнять через `ReflectionTestUtils`.\n\nНачиная со Spring 4.3, если у бина единственный конструктор, `@Autowired` на нём можно не ставить — контейнер подхватит его сам. Поэтому в современном коде конструкторная инъекция пишется вообще без аннотаций.\n\nПример внедрения через конструктор:\n```java\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class OrderService {\n    private final PaymentProcessor paymentProcessor;\n\n    // Внедрение зависимости через конструктор\n    public OrderService(PaymentProcessor paymentProcessor) {\n        this.paymentProcessor = paymentProcessor;\n    }\n\n    public void processOrder() {\n        paymentProcessor.process();\n    }\n}\n```"
+  },
+  "7.2": {
+   "id": "7.2",
+   "chapter": 7,
+   "num": 2,
+   "pos": 2,
+   "order": 255,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Spring containers: ApplicationContext and BeanFactory",
+   "titleRu": "Spring Контейнеры: ApplicationContext и BeanFactory",
+   "prevId": "7.1",
+   "nextId": "7.3",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#2-spring-контейнеры-applicationcontext-и-beanfactory",
+   "bodyRu": "Spring предоставляет два основных интерфейса для работы с IoC-контейнером: `BeanFactory` и `ApplicationContext`.\n\n**BeanFactory** — базовый контракт контейнера: получение объектов, разрешение зависимостей и scopes. Сам интерфейс не обещает определённую стратегию старта. Например, `DefaultListableBeanFactory` создаёт бин при обращении, но допускает и явный вызов `preInstantiateSingletons()`. Поэтому lazy/eager — поведение конфигурации и реализации, а не жёсткое свойство имени интерфейса.\n\n**ApplicationContext** — это расширенный интерфейс, который наследуется от `BeanFactory` и предоставляет дополнительные возможности корпоративного уровня. В отличие от `BeanFactory`, `ApplicationContext` по умолчанию инициализирует все singleton-бины сразу при запуске приложения (Eager Initialization) — ошибки конфигурации всплывают на старте, а не при первом запросе.\n\nДополнительные возможности `ApplicationContext`:\n\n- Поддержка интернационализации (i18n) через интерфейс `MessageSource`.\n- Публикация и прослушивание событий приложения (ApplicationEventPublisher).\n- Поддержка AOP.\n- Специфичные контексты для веб-приложений (например, `WebApplicationContext`).\n\nВ большинстве приложений используют `ApplicationContext`: Spring Boot стартует именно его (`AnnotationConfigServletWebServerApplicationContext` для сервлетного стека, `AnnotationConfigReactiveWebServerApplicationContext` для WebFlux). Eager-инициализацию можно отключить глобально — `spring.main.lazy-initialization=true`: ускоряет старт, но ошибки в бинах вылезут при первом обращении, а не при запуске.\n\nПример инициализации контекста:\n```java\nimport org.springframework.context.ApplicationContext;\nimport org.springframework.context.annotation.AnnotationConfigApplicationContext;\n\npublic class Main {\n    public static void main(String[] args) {\n        ApplicationContext context = new AnnotationConfigApplicationContext(AppConfig.class);\n        OrderService orderService = context.getBean(OrderService.class);\n        orderService.processOrder();\n    }\n}\n```"
+  },
+  "7.3": {
+   "id": "7.3",
+   "chapter": 7,
+   "num": 3,
+   "pos": 3,
+   "order": 256,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Spring beans: what they are, scopes and lifecycle",
+   "titleRu": "Spring Bean: Понятие, Области видимости (Scopes) и Жизненный цикл",
+   "prevId": "7.2",
+   "nextId": "7.48",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#3-spring-bean-понятие-области-видимости-scopes-и-жизненный-цикл",
+   "bodyRu": "**Spring Bean** — это объект, который создается, настраивается и управляется IoC-контейнером Spring. Конфигурация бина содержит метаданные о том, как его создать, его зависимости и область видимости.\n\n**Области видимости (Scopes):**\n\n1. `singleton` (по умолчанию) — создается единственный экземпляр бина на весь ApplicationContext.\n2. `prototype` — при каждом запросе создается новый экземпляр бина.\n3. `request` — новый экземпляр бина создается на каждый HTTP-запрос (только для веб-приложений).\n4. `session` — новый экземпляр бина создается на каждую HTTP-сессию.\n5. `application` — бин живет в рамках жизненного цикла `ServletContext`.\n6. `websocket` — бин связан с жизненным циклом WebSocket.\n\n**Жизненный цикл бина:**\n\n1. Инстанцирование (вызов конструктора).\n2. Внедрение зависимостей (Dependency Injection).\n3. Вызов методов `setBeanName`, `setBeanFactory`, `setApplicationContext` (если реализованы интерфейсы `Aware`).\n4. Пре-инициализация: метод `postProcessBeforeInitialization` интерфейса `BeanPostProcessor`.\n5. Инициализация: метод, аннотированный `@PostConstruct`, затем метод `afterPropertiesSet` интерфейса `InitializingBean`, затем пользовательский init-метод.\n6. Пост-инициализация: метод `postProcessAfterInitialization` интерфейса `BeanPostProcessor` (здесь создаются прокси для AOP).\n7. Использование бина приложением.\n8. Уничтожение: метод, аннотированный `@PreDestroy`, затем метод `destroy` интерфейса `DisposableBean`, затем пользовательский destroy-метод.\n\n```java\nimport org.springframework.context.annotation.Scope;\nimport org.springframework.stereotype.Component;\nimport jakarta.annotation.PostConstruct;\nimport jakarta.annotation.PreDestroy;\n\n@Component\n@Scope(\"prototype\")\npublic class TaskRunner {\n\n    @PostConstruct\n    public void init() {\n        System.out.println(\"Инициализация ресурсов TaskRunner\");\n    }\n\n    @PreDestroy\n    public void cleanup() {\n        System.out.println(\"Очистка ресурсов TaskRunner\");\n    }\n}\n```\n\nНачиная со Spring Framework 6 / Spring Boot 3 эти аннотации живут в пакете `jakarta.annotation` — импорт `javax.annotation` в новом проекте просто не скомпилируется, это частый источник путаницы при миграции.\n\nДва нюанса. Контейнер не вызывает destruction callbacks для выданных prototype-экземпляров: их ресурсы освобождает владелец. Для singleton callbacks вызываются при корректном закрытии контекста, а request/session scopes могут управлять уничтожением через свой lifecycle. Аварийное завершение процесса не гарантирует `@PreDestroy`. Кроме того, singleton-scope не означает потокобезопасность: общее изменяемое состояние требует синхронизации или иной модели владения. Пример выше специально показывает prototype: его `cleanup()` автоматически не вызовется. Как получать новый prototype для каждой операции, разобрано в вопросе 37."
+  },
+  "7.48": {
+   "id": "7.48",
+   "chapter": 7,
+   "num": 48,
+   "pos": 4,
+   "order": 257,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Where do you keep an intermediate result if a controller serves two requests at once?",
+   "titleRu": "Где хранить промежуточный результат, если контроллер обслуживает два запроса одновременно?",
+   "prevId": "7.3",
+   "nextId": "7.37",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#48-где-хранить-промежуточный-результат-если-контроллер-обслуживает-два-запроса-одновременно",
+   "bodyRu": "Пусть singleton-контроллер записывает сумму заказа в своё поле, а затем читает поле при построении ответа. Запрос A записал 100, запрос B успел записать 200, затем A прочитал 200. Разные HTTP-соединения не изолируют поля общего Java-объекта. Даже `volatile` допускает этот порядок действий.\n\nДля результата одного вызова достаточно локальной переменной или созданного внутри метода объекта. Передавайте его дальше как аргумент. Если разные компоненты разделяют данные только в рамках одного HTTP-запроса, можно выделить request-scoped бин. Для общего счётчика запросов подойдёт инструмент для потокобезопасных метрик. При этом решите, нужен ли итог по процессу или по всем экземплярам сервиса.\n\nПроверка для исходного кода: задержите A сразу после записи, позвольте B записать свой результат, затем разрешите A вернуть ответ. Так вы воспроизведёте ошибку без случайной нагрузки и таймеров."
+  },
+  "7.37": {
+   "id": "7.37",
+   "chapter": 7,
+   "num": 37,
+   "pos": 5,
+   "order": 258,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Why is a prototype inside a singleton created only once?",
+   "titleRu": "Почему prototype внутри singleton создаётся только один раз?",
+   "prevId": "7.48",
+   "nextId": "7.45",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#37-почему-prototype-внутри-singleton-создаётся-только-один-раз",
+   "bodyRu": "Scope определяет поведение обращения к контейнеру, а не превращает Java-ссылку в фабрику. Когда Spring создаёт singleton-сервис и внедряет в конструктор prototype, он получает один экземпляр зависимости. Дальнейшие вызовы метода сервиса используют ту же ссылку; нового запроса к контейнеру не происходит.\n\n```java\n@Service\nclass ExportService {\n    private final ObjectProvider<ExportSession> sessions;\n\n    ExportService(ObjectProvider<ExportSession> sessions) {\n        this.sessions = sessions;\n    }\n\n    void export() {\n        ExportSession session = sessions.getObject();\n        try {\n            session.write();\n        } finally {\n            session.close();\n        }\n    }\n}\n```\n\nЗдесь `ExportSession` объявлен prototype, а `ObjectProvider` явно запрашивает его для каждой операции. Вне Spring ту же идею выражает обычная фабрика. Альтернатива — scoped proxy, но тогда получение целевого объекта скрыто внутри вызова, и нужно понимать границу scope. Для request-scope прокси позволяет внедрить зависимость в singleton, однако обращение вне активного запроса не создаёт HTTP-контекст автоматически.\n\nКонтейнер не вызывает destruction callbacks для выданных prototype-экземпляров, поэтому ресурсы в примере закрывает владелец операции. У request/session-scoped бинов соответствующий scope может выполнять destruction callbacks: правило «destroy только для singleton» слишком широкое.\n\nЧастая ошибка — выбрать prototype для изменяемого объекта и считать проблему конкурентности решённой, хотя объект был один раз внедрён в singleton. Надёжнее держать состояние операции в локальных переменных и создавать короткоживущие объекты явно, когда управление контейнера для них не требуется."
+  },
+  "7.45": {
+   "id": "7.45",
+   "chapter": 7,
+   "num": 45,
+   "pos": 6,
+   "order": 259,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Why is a @Lazy bean still created at application startup?",
+   "titleRu": "Почему бин с @Lazy всё равно создаётся при старте приложения?",
+   "prevId": "7.37",
+   "nextId": "7.4",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#45-почему-бин-с-lazy-всё-равно-создаётся-при-старте-приложения",
+   "bodyRu": "Пусть обычный singleton `ReportService` напрямую получает через конструктор ленивый singleton `Renderer`. При создании сервиса контейнер обязан предоставить реальную зависимость и может создать `Renderer` уже при старте. Аннотация на определении бина отменяет его предварительное создание по инициативе контейнера, но допускает ранний запрос со стороны другого бина.\n\nЕсли обработчику отчёта нужен рендерер только при вызове, внедрите `ObjectProvider<Renderer>` и вызовите `getObject()` в этом месте. Для проксируемого типа подойдёт и `@Lazy` в точке внедрения: сервис получит прокси, а цель понадобится при вызове метода. Чтобы сам целевой singleton не создался отдельно при обычной инициализации контекста, его определение также должно быть ленивым.\n\nПроверьте отдельно старт и первый запрос отчёта. Цена отложенного создания — ошибки конфигурации и затраты на инициализацию могут впервые проявиться уже в запросе пользователя."
+  },
+  "7.4": {
+   "id": "7.4",
+   "chapter": 7,
+   "num": 4,
+   "pos": 7,
+   "order": 260,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Key configuration annotations: @Bean, @Component, @Autowired, @Primary, @Qualifier",
+   "titleRu": "Ключевые аннотации конфигурации: @Bean, @Component, @Autowired, @Primary, @Qualifier",
+   "prevId": "7.45",
+   "nextId": "7.44",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#4-ключевые-аннотации-конфигурации-bean-component-autowired-primary-qualifier",
+   "bodyRu": "- `@Component`: базовая аннотация уровня класса. Указывает, что класс является кандидатом для автоматического сканирования (`@ComponentScan`) и регистрации в качестве бина. Имеет специализации: `@Service`, `@Repository`, `@Controller`.\n- `@Bean`: аннотация уровня метода, применяемая в конфигурационных классах (`@Configuration`). Метод возвращает объект, который будет зарегистрирован как бин. Это позволяет регистрировать в контексте классы из сторонних библиотек.\n- `@Autowired`: аннотация для внедрения зависимостей. Указывает контейнеру Spring на необходимость автоматического связывания (autowiring) зависимости по типу (byType).\n- `@Qualifier`: сужает набор подходящих кандидатов по метке; имя бина может быть такой меткой, но qualifier не ограничивается поиском по имени.\n- `@Primary`: указывает, что данный бин является приоритетным для внедрения, если есть несколько бинов одного типа.\n\n```java\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.stereotype.Component;\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.beans.factory.annotation.Qualifier;\n\ninterface NotificationSender { void send(); }\n\n@Component\n@Qualifier(\"email\")\nclass EmailSender implements NotificationSender {\n    public void send() { /* ... */ }\n}\n\n@Component\n@Qualifier(\"sms\")\nclass SmsSender implements NotificationSender {\n    public void send() { /* ... */ }\n}\n\n@Component\nclass NotificationService {\n    private final NotificationSender sender;\n\n    @Autowired\n    public NotificationService(@Qualifier(\"email\") NotificationSender sender) {\n        this.sender = sender;\n    }\n}\n\n@Configuration\nclass AppConfig {\n    @Bean\n    public DataSource dataSource() {\n        return new CustomDataSource();\n    }\n}\n```\n\nЧастые follow-up:\n\n- Что будет при нескольких кандидатах без однозначного выбора? При разрешении обязательной одиночной зависимости возникнет `NoUniqueBeanDefinitionException`. Возможны дополнительные правила, например совпадение имени параметра/поля с именем бина; для имён параметров в Spring 6.1+ важен флаг компиляции `-parameters`. Коллекционная инъекция может получить всех кандидатов.\n- Чем `@Component` отличается от `@Bean`? `@Component` ставится на ваш класс, экземпляр создаёт контейнер. `@Bean` — на метод в `@Configuration`-классе, объект создаёте вы сами: это способ зарегистрировать класс из сторонней библиотеки или собрать объект с нетривиальной инициализацией.\n- Зачем специализации `@Component`? `@Service` и `@Controller` обозначают роли компонентов, причём `@Controller` используется инфраструктурой MVC для обнаружения обработчиков. `@Repository` делает компонент кандидатом для трансляции исключений persistence в `DataAccessException`, если настроен `PersistenceExceptionTranslationPostProcessor`. Это не означает автоматическое преобразование любого checked `SQLException` из произвольного метода.\n- `@Autowired` vs `@Resource` vs `@Inject`: `@Autowired` ищет по типу, `@Resource` (jakarta) — сначала по имени бина, `@Inject` — стандарт JSR-330, почти эквивалент `@Autowired`. В новых проектах используют `@Autowired` (точнее, просто конструктор)."
+  },
+  "7.44": {
+   "id": "7.44",
+   "chapter": 7,
+   "num": 44,
+   "pos": 8,
+   "order": 261,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "How do you inject a list of handlers and set the order of checks?",
+   "titleRu": "Как собрать список обработчиков и задать порядок проверок?",
+   "prevId": "7.4",
+   "nextId": "7.38",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#44-как-собрать-список-обработчиков-и-задать-порядок-проверок",
+   "bodyRu": "Если у трёх бинов есть общий интерфейс `OrderCheck`, конструктор может принять `List<OrderCheck>`. Spring передаст подходящие реализации. Проверку заполненности адреса полезно выполнять до дорогого вызова службы доставки. Пометьте реализации или методы `@Bean` разными значениями `@Order`, например 10 и 20. В списке меньшее число идёт раньше.\n\n`@Primary` помогает выбрать одну реализацию для одиночной зависимости. В список по умолчанию попадут все подходящие бины. `@Order` задаёт порядок элементов, но сам сервис должен пройти список и решить, прекращать ли проверки после первой ошибки. Порядок элементов списка не задаёт порядок создания singleton-бинов при запуске.\n\nПроверьте результат на одном заказе: после ошибки «адрес пуст» внешняя служба не вызывалась. Такой тест по-прежнему проверит требование, даже если между двумя проверками появится третья."
+  },
+  "7.38": {
+   "id": "7.38",
+   "chapter": 7,
+   "num": 38,
+   "pos": 9,
+   "order": 262,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "What changes with @Configuration(proxyBeanMethods = false)?",
+   "titleRu": "Что меняется при @Configuration(proxyBeanMethods = false)?",
+   "prevId": "7.44",
+   "nextId": "7.7",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#38-что-меняется-при-configurationproxybeanmethods--false",
+   "bodyRu": "В обычном `@Configuration` Spring может перехватывать вызовы `@Bean`-методов между собой и возвращать управляемый контейнером объект. При `proxyBeanMethods = false` такого перехвата нет: прямой Java-вызов метода создаёт новый объект по его телу. Сам метод по-прежнему регистрирует bean definition; отключено именно расширение конфигурационного класса.\n\n```java\n@Configuration(proxyBeanMethods = false)\nclass ClientConfiguration {\n    @Bean\n    Transport transport() {\n        return new Transport();\n    }\n\n    @Bean\n    ApiClient apiClient(Transport transport) {\n        return new ApiClient(transport);\n    }\n}\n```\n\nПараметр `apiClient()` разрешается контейнером, поэтому клиент получает тот же singleton `Transport`, который доступен другим бинам. Если написать `new ApiClient(transport())`, это будет обычный вызов фабричного метода, создающий второй экземпляр. У него могут оказаться отдельный пул соединений, отсутствие ожидаемой постобработки и другое управление ресурсами.\n\nТакой стиль удобен для независимых фабричных методов и широко используется в автоконфигурации. Он позволяет обходиться без CGLIB-расширения конфигурационного класса, но не отключает AOP-прокси у создаваемых сервисов. Это два разных механизма: один обеспечивает семантику межбиновых вызовов фабрик, другой добавляет поведение бизнес-методам.\n\nЧастая ошибка — включить `false` ради ускорения старта, не просмотрев внутренние вызовы `@Bean`-методов. Проверяют идентичность реально внедрённых ресурсов, а не только успешный старт. Передача зависимостей параметрами методов обычно делает конфигурацию понятнее и сохраняет нужную семантику независимо от выбранного режима."
+  },
+  "7.7": {
+   "id": "7.7",
+   "chapter": 7,
+   "num": 7,
+   "pos": 10,
+   "order": 263,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Spring Boot: benefits, auto-configuration and starters",
+   "titleRu": "Spring Boot: Преимущества, Автоконфигурация и Starters",
+   "prevId": "7.38",
+   "nextId": "7.39",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#7-spring-boot-преимущества-автоконфигурация-и-starters",
+   "bodyRu": "**Spring Boot** — это надстройка над Spring Framework, предназначенная для упрощения процесса создания и настройки приложений, готовых к внедрению в производство (production-ready).\n\nКлючевые преимущества:\n\n1. **Автоконфигурация (Auto-Configuration)**: Механизм, который автоматически настраивает компоненты Spring на основе присутствующих в classpath библиотек. Реализован с помощью аннотации `@EnableAutoConfiguration`.\n2. **Spring Boot Starters**: Набор удобных дескрипторов зависимостей. Например, `spring-boot-starter-web` в Boot 3.x добавляет Spring MVC, Tomcat и Jackson; Bean Validation подключается отдельно через `spring-boot-starter-validation`. Набор серверов и состав стартеров зависит от major-версии Boot.\n3. **Встроенные серверы**: Приложения Spring Boot поставляются со встроенными серверами (Tomcat, Jetty или Undertow), что позволяет запускать приложение как самостоятельный Java-процесс (`java -jar`).\n4. **Actuator**: Предоставляет готовые эндпоинты для мониторинга метрик, состояния (health check) и управления приложением в production.\n\n```java\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication // Включает @Configuration, @EnableAutoConfiguration и @ComponentScan\npublic class Application {\n    public static void main(String[] args) {\n        SpringApplication.run(Application.class, args);\n    }\n}\n```\n\nКак автоконфигурация устроена под капотом — обязательный follow-up. При старте Spring Boot читает файл `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` из каждого jar в classpath (в старых версиях использовался `META-INF/spring.factories`; формат `AutoConfiguration.imports` появился в Boot 2.7) и регистрирует перечисленные там `@Configuration`-классы. Но срабатывают они не всегда: на каждом висят условия — `@ConditionalOnClass` (класс есть в classpath), `@ConditionalOnMissingBean` (пользователь не определил свой бин), `@ConditionalOnProperty` и другие. Поэтому ваш собственный `@Bean DataSource` отменяет автоконфигурацию DataSource — условие `OnMissingBean` перестаёт выполняться. Отключить конкретную автоконфигурацию можно через параметр `exclude` в `@SpringBootApplication` или свойство `spring.autoconfigure.exclude`."
+  },
+  "7.39": {
+   "id": "7.39",
+   "chapter": 7,
+   "num": 39,
+   "pos": 11,
+   "order": 264,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "How do you investigate why conditional configuration created the wrong bean?",
+   "titleRu": "Как расследовать, почему условная конфигурация создала неправильный бин?",
+   "prevId": "7.7",
+   "nextId": "7.15",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#39-как-расследовать-почему-условная-конфигурация-создала-неправильный-бин",
+   "bodyRu": "Начните с условий регистрации, а не с `@Primary`. `@ConditionalOnClass` проверяет наличие класса, `@ConditionalOnMissingBean` — отсутствие подходящих bean definitions, `@ConditionalOnProperty` — значения свойств. Бин может вообще не попасть в контекст; тогда выбор при autowiring уже ни при чём.\n\n```java\n@Bean\n@ConditionalOnProperty(prefix = \"mail\", name = \"enabled\",\n        havingValue = \"true\", matchIfMissing = false)\nMailSender mailSender() {\n    return new RemoteMailSender();\n}\n```\n\nБез `havingValue` поведение `@ConditionalOnProperty` шире простого «равно true»: по умолчанию подходит существующее значение, отличное от `false`. Поэтому строка `mail.enabled=disabled` может неожиданно включить конфигурацию. Отсутствие свойства отдельно контролируется `matchIfMissing`.\n\nВ Boot смотрят condition evaluation report (`--debug`), фактические property sources, активные профили и наличие пользовательского бина. `@ConditionalOnMissingBean` зависит от уже обработанных определений; его обычно используют в правильно упорядоченной автоконфигурации, а не как универсальное средство устранения конфликта двух произвольных конфигураций. Возвращаемый тип `@Bean` желательно объявлять достаточно конкретно, чтобы условие распознало доступный компонент до его создания.\n\nУсловия оцениваются при построении контекста. Изменение свойства в удалённой конфигурации не обязано удалять и создавать бины в живом приложении. Для динамического переключения нужен явный runtime-механизм. Проверки включённого, выключенного и пользовательского варианта удобно писать через `ApplicationContextRunner`: контекст небольшой, а причина выбора видна точнее, чем в полном старте сервиса."
+  },
+  "7.15": {
+   "id": "7.15",
+   "chapter": 7,
+   "num": 15,
+   "pos": 12,
+   "order": 265,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Profiles and external configuration: @Profile and application.yml",
+   "titleRu": "Профили и внешняя конфигурация: @Profile и application.yml",
+   "prevId": "7.39",
+   "nextId": "7.43",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#15-профили-и-внешняя-конфигурация-profile-и-applicationyml",
+   "bodyRu": "Профили позволяют иметь разные бины и настройки для разных окружений (dev, test, prod). Активируются через `spring.profiles.active=prod` (в свойствах, переменной окружения или аргументе запуска).\n\n```java\n@Configuration\n@Profile(\"prod\")\npublic class ProdDataSourceConfig {\n    // бины из этого класса создадутся только с активным профилем prod\n}\n\n@Component\n@Profile(\"!prod\") // логические выражения тоже поддерживаются: &, |, !\npublic class LocalStubEmailSender implements EmailSender { ... }\n```\n\nНастройки хранятся в `application.yml` / `application.properties`, а профильные переопределения — в `application-{profile}.yml`. Профильный файл имеет приоритет над базовым.\n\nПорядок переопределения свойств (от высшего приоритета к низшему, сокращённо):\n\n1. Аргументы командной строки (`--server.port=9090`).\n2. `SPRING_APPLICATION_JSON`.\n3. Параметры JNDI, системные свойства JVM (`-D...`).\n4. Переменные окружения (`SERVER_PORT` маппится на `server.port` — relaxed binding).\n5. Профильные `application-{profile}.properties` вне jar, затем внутри jar.\n6. Базовые `application.properties` вне jar, затем внутри jar.\n7. `@PropertySource` на конфигурационных классах.\n8. Дефолты `SpringApplication.setDefaultProperties`.\n\nЧастый follow-up — чем `@ConfigurationProperties` лучше `@Value`:\n\n```java\n@Component\n@ConfigurationProperties(prefix = \"payment\")\npublic class PaymentProperties {\n    private String url;\n    private Duration timeout; // Duration, списки, вложенные объекты биндятся из коробки\n    // getters/setters\n}\n```\n\n`@ConfigurationProperties` даёт типобезопасный биндинг целой группы свойств, relaxed binding (`payment.base-url` = `payment.baseUrl` = `PAYMENT_BASEURL`), валидацию через `@Validated` и метаданные для IDE. `@Value` — для разовых значений и SpEL, но не поддерживает relaxed binding и роняет приложение, если свойства нет (без дефолта `:`)."
+  },
+  "7.43": {
+   "id": "7.43",
+   "chapter": 7,
+   "num": 43,
+   "pos": 13,
+   "order": 266,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Why is the service address filled in locally but empty on the server?",
+   "titleRu": "Почему адрес сервиса заполнен локально, а на сервере приходит пустым?",
+   "prevId": "7.15",
+   "nextId": "7.17",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#43-почему-адрес-сервиса-заполнен-локально-а-на-сервере-приходит-пустым",
+   "bodyRu": "Убедитесь, что клиент получил зарегистрированный бин настроек. Объект, созданный клиентом через `new`, Spring Boot не заполняет. Проверьте активный профиль и наличие ключа под нужным префиксом в окружении самого процесса. Для ключа `billing.base-url` соответствующая переменная окружения Boot — `BILLING_BASEURL`. Проверьте также более приоритетные источники настроек.\n\nЧтобы обнаружить проблему при запуске, объявите обязательные параметры явно:\n\n```java\n@Validated\n@ConfigurationProperties(\"billing\")\npublic record BillingProperties(@NotNull URI baseUrl,\n                                @NotNull Duration timeout) {}\n```\n\nЗарегистрируйте тип через `@ConfigurationPropertiesScan` или `@EnableConfigurationProperties(BillingProperties.class)`. При наличии реализации Bean Validation отсутствующее обязательное значение остановит запуск. Если URL должен быть абсолютным, а таймаут положительным, добавьте отдельные проверки этих условий. Для диагностики достаточно имён свойств и их происхождения. Значения секретов в лог выводить не нужно."
+  },
+  "7.17": {
+   "id": "7.17",
+   "chapter": 7,
+   "num": 17,
+   "pos": 14,
+   "order": 267,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "BeanPostProcessor and BeanFactoryPostProcessor",
+   "titleRu": "BeanPostProcessor и BeanFactoryPostProcessor",
+   "prevId": "7.43",
+   "nextId": "7.11",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#17-beanpostprocessor-и-beanfactorypostprocessor",
+   "bodyRu": "Это две точки расширения контейнера, и путают их постоянно. Разница — в моменте срабатывания и в том, с чем они работают.\n\n**BeanFactoryPostProcessor** срабатывает до обычной инициализации прикладных singleton-бинов, когда контейнер прочитал только метаданные (`BeanDefinition`). Он может менять определения: добавить свойство, заменить класс, поменять scope. Внутри Spring его классические представители:\n\n- `ConfigurationClassPostProcessor` — обрабатывает `@Configuration`, `@Bean`, `@ComponentScan`. Собственно, вся аннотационная конфигурация работает благодаря ему.\n- `PropertySourcesPlaceholderConfigurer` — подставляет значения в плейсхолдеры `${...}`.\n\n**BeanPostProcessor** срабатывает для каждого уже созданного экземпляра бина — до и после инициализации (`postProcessBeforeInitialization` / `postProcessAfterInitialization`). Может вернуть другой объект вместо исходного — именно так рождаются прокси. Внутри Spring:\n\n- `AutowiredAnnotationBeanPostProcessor` — обрабатывает `@Autowired`, `@Value`, `@Inject`.\n- `CommonAnnotationBeanPostProcessor` — `@PostConstruct`, `@PreDestroy`, `@Resource`.\n- `AnnotationAwareAspectJAutoProxyCreator` — создаёт AOP-прокси на этапе postProcessAfterInitialization.\n\nСвой BeanPostProcessor пишется так:\n\n```java\n@Component\npublic class TimedBeanPostProcessor implements BeanPostProcessor {\n\n    @Override\n    public Object postProcessAfterInitialization(Object bean, String beanName) {\n        if (bean instanceof MetricsAware) {\n            ((MetricsAware) bean).initMetrics();\n        }\n        return bean; // возвращаем исходный бин или осознанно созданную замену\n    }\n}\n```\n\nПрактическое следствие: если ваш бин обрабатывается `BeanPostProcessor`'ом, который сам зависит от бинов, часть бинов может остаться без постобработки — контейнер честно напишет об этом в лог (\"is not eligible for getting processed by all BeanPostProcessors\"). Поэтому BPP обычно делают максимально независимыми."
+  },
+  "7.11": {
+   "id": "7.11",
+   "chapter": 7,
+   "num": 11,
+   "pos": 15,
+   "order": 268,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Circular dependencies and how Spring resolves them",
+   "titleRu": "Циклические зависимости и их разрешение в Spring",
+   "prevId": "7.17",
+   "nextId": "7.36",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#11-циклические-зависимости-и-их-разрешение-в-spring",
+   "bodyRu": "Циклическая зависимость возникает, когда создание A требует B, а создание B требует A. Некоторые singleton-циклы через поля/сеттеры контейнер способен разрешить ранними ссылками, если это разрешено конфигурацией. Это не гарантия для любых scopes, прокси и комбинаций зависимостей.\n\nМеханика такая. Контейнер хранит синглтоны в трёх кэшах: `singletonObjects` (готовые бины), `earlySingletonObjects` и `singletonFactories`. Когда создаётся бин A, он сначала инстанцируется конструктором, а затем сразу регистрируется в `singletonFactories` — то есть ссылка на «сырой», ещё не заполненный A становится доступна. Когда при заполнении B потребуется A, контейнер возьмёт эту раннюю ссылку, внедрит её в B, доведёт B до готовности и вернётся к заполнению A. Цикл разрешён.\n\nС конструктором этот трюк не работает: чтобы создать A, нужен готовый B, а чтобы создать B — готовый A. Ни один объект не существует даже в «сыром» виде, выставлять раннюю ссылку нечего. Результат — `BeanCurrentlyInCreationException`.\n\nЧто изменилось в Spring Boot 2.6+: циклические зависимости запрещены по умолчанию, приложение просто не стартует, даже если цикл раньше разрешался через сеттеры. Вернуть старое поведение можно флагом:\n\n```properties\nspring.main.allow-circular-references=true\n```\n\nНа практике цикл — симптом проблемного дизайна. Варианты лечения: вынести общую логику в третий бин, внедрить одну из зависимостей лениво (`@Lazy` — внедряется прокси, реальный бин создаётся при первом обращении) или передавать зависимость через явный provider там, где отложенное получение имеет смысл. Переход к сеттерам не исправляет архитектурный цикл и при запрете circular references в Boot не является самостоятельным решением."
+  },
+  "7.36": {
+   "id": "7.36",
+   "chapter": 7,
+   "num": 36,
+   "pos": 16,
+   "order": 269,
+   "section": {
+    "ru": "Контейнер, зависимости и конфигурация",
+    "en": "The container, dependencies and configuration"
+   },
+   "titleEn": "Why isn't @PostConstruct right for starting a transactional background process?",
+   "titleRu": "Почему @PostConstruct не подходит для запуска транзакционного фонового процесса?",
+   "prevId": "7.11",
+   "nextId": "7.5",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#36-почему-postconstruct-не-подходит-для-запуска-транзакционного-фонового-процесса",
+   "bodyRu": "`@PostConstruct` вызывается во время инициализации исходного экземпляра, до публикации готового бина с его AOP-поведением. Аннотация `@Transactional` на этом же init-методе не превращает его в обычный внешний вызов через прокси. Запуск потока из конструктора ещё опаснее: объект может стать виден до внедрения зависимостей и завершения настройки.\n\nНапример, загрузчик справочника в `@PostConstruct` вызывает собственный `@Async load()`, а затем ждёт результат. Асинхронный interceptor обходится из-за self-invocation; возможны долгий старт и неожиданный синхронный доступ к БД. Ожидание других бинов в процессе singleton-инициализации дополнительно создаёт риск взаимной блокировки при старте.\n\nДля локальной проверки конфигурации и подготовки небольших структур `@PostConstruct` подходит. Для работы после создания обычных singleton-бинов есть `SmartInitializingSingleton`; для жизненного цикла фонового потребителя — `SmartLifecycle` с управляемыми start/stop. В Boot одноразовую стартовую задачу можно оформить как `ApplicationRunner`, вызывающий отдельный транзакционный сервис. Событие `ApplicationReadyEvent` удобно, когда нужен момент готовности приложения, но тяжёлая работа в его синхронном слушателе всё равно задерживает выполнение слушателей.\n\nВыбор определяется тем, должна ли задача блокировать readiness, как обрабатываются её ошибки и как она завершается. Не нужно молча переводить критичную миграцию в fire-and-forget: приложение объявит готовность до появления обязательных данных. На остановке следует прекратить приём новой работы и дождаться ограниченного завершения уже принятой."
+  },
+  "7.5": {
+   "id": "7.5",
+   "chapter": 7,
+   "num": 5,
+   "pos": 17,
+   "order": 270,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Aspect-oriented programming (AOP) in Spring",
+   "titleRu": "Аспектно-Ориентированное Программирование (AOP) в Spring",
+   "prevId": "7.36",
+   "nextId": "7.12",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#5-аспектно-ориентированное-программирование-aop-в-spring",
+   "bodyRu": "**Аспектно-Ориентированное Программирование (AOP)** позволяет отделить сквозную логику (cross-cutting concerns), такую как логирование, управление транзакциями или безопасность, от основной бизнес-логики.\n\nКлючевые термины AOP:\n\n- **Aspect (Аспект)** — модуль, инкапсулирующий сквозную функциональность.\n- **Join Point (Точка соединения)** — точка в выполнении программы (например, вызов метода), где может быть применен аспект.\n- **Advice (Совет)** — действие, выполняемое аспектом в определенной точке соединения (Before, After, AfterReturning, AfterThrowing, Around).\n- **Pointcut (Срез)** — выражение, определяющее набор точек соединения, к которым должен быть применен Advice.\n\nSpring AOP реализуется на основе проксирования (Proxy-based). При инъекции бина Spring оборачивает его в прокси-объект (JDK Dynamic Proxy или CGLIB), который перехватывает вызовы методов и применяет логику аспекта.\n\n```java\nimport org.aspectj.lang.ProceedingJoinPoint;\nimport org.aspectj.lang.annotation.Around;\nimport org.aspectj.lang.annotation.Aspect;\nimport org.springframework.stereotype.Component;\n\n@Aspect\n@Component\npublic class LoggingAspect {\n\n    @Around(\"execution(* com.example.service.*.*(..))\")\n    public Object logExecutionTime(ProceedingJoinPoint joinPoint) throws Throwable {\n        long start = System.nanoTime();\n\n        Object proceed = joinPoint.proceed(); // Вызов реального метода\n\n        long executionTime = (System.nanoTime() - start) / 1_000_000;\n        System.out.println(joinPoint.getSignature() + \" выполнился за \" + executionTime + \" мс\");\n        return proceed;\n    }\n}\n```\n\nЧастый follow-up — чем Spring AOP отличается от AspectJ. Spring AOP работает в рантайме через прокси: перехватываются вызовы доступных для конкретного прокси методов бинов извне. JDK-прокси работает через методы интерфейса; class-based прокси может перехватывать и переопределяемые protected/package-visible методы. Поля, конструкторы и self-invocation обычному Spring AOP недоступны. AspectJ — полноценный AOP-фреймворк с weaving'ом на этапе компиляции или загрузки классов (LTW через javaagent): перехватывает любые join points, включая вызовы изнутри самого объекта. Цена — сложность настройки. На практике почти всегда достаточно Spring AOP."
+  },
+  "7.12": {
+   "id": "7.12",
+   "chapter": 7,
+   "num": 12,
+   "pos": 18,
+   "order": 271,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Proxies in Spring: JDK dynamic proxy and CGLIB, and the self-invocation problem",
+   "titleRu": "Прокси в Spring: JDK Dynamic Proxy и CGLIB, проблема self-invocation",
+   "prevId": "7.5",
+   "nextId": "7.8",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#12-прокси-в-spring-jdk-dynamic-proxy-и-cglib-проблема-self-invocation",
+   "bodyRu": "Spring AOP, транзакции, `@Async`, `@Cacheable` — всё это работает через прокси: контейнер возвращает не ваш объект, а обёртку, которая перехватывает вызов метода и добавляет поведение (открыть транзакцию, отправить в другой поток, проверить кэш).\n\nДва механизма проксирования:\n\n- **JDK Dynamic Proxy** — создаёт реализацию интерфейса в рантайме через `java.lang.reflect.Proxy`. Работает только если класс реализует интерфейс.\n- **CGLIB** — генерирует подкласс целевого класса в байткоде. Нужен, когда интерфейса нет. Spring Boot 2.x/3.x по умолчанию предпочитает class-based AOP-прокси (`spring.aop.proxy-target-class=true`), если применяется соответствующая автоконфигурация. Это не меняет ограничения `final` и не означает, что сервис нужно наследовать вручную.\n\nОграничения CGLIB: нельзя проксировать `final`-классы и `final`-методы (подкласс их не переопределит).\n\nГлавная ловушка — **self-invocation**: вызов метода бина из другого метода того же бина идёт через `this`, минуя прокси. Аннотации на внутреннем методе молча игнорируются:\n\n```java\n@Service\npublic class ReportService {\n\n    public void generateAll() {\n        generateOne(); // this.generateOne() — прокси обойдён, транзакция НЕ откроется\n    }\n\n    @Transactional\n    public void generateOne() { ... }\n}\n```\n\nЧастый follow-up: как починить. Варианты:\n\n1. Вынести `generateOne()` в отдельный бин — самый чистый способ.\n2. Внедрить бин сам в себя (self-injection) и вызывать через эту ссылку.\n3. `AopContext.currentProxy()` с `exposeProxy=true` — работает, но привязывает код к инфраструктуре Spring.\n4. Отказаться от прокси: `TransactionTemplate` для транзакций, ручной `Executor` для асинхронности."
+  },
+  "7.8": {
+   "id": "7.8",
+   "chapter": 7,
+   "num": 8,
+   "pos": 19,
+   "order": 272,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Transaction management and @Transactional",
+   "titleRu": "Управление транзакциями и аннотация @Transactional",
+   "prevId": "7.12",
+   "nextId": "7.29",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#8-управление-транзакциями-и-аннотация-transactional",
+   "bodyRu": "В Spring управление транзакциями абстрагировано с помощью интерфейса `PlatformTransactionManager`. Основной способ управления — декларативный подход с использованием аннотации `@Transactional`. В стандартном proxy-режиме interceptor перед вызовом выбирает транзакционную границу согласно propagation, а после вызова завершает её. При `REQUIRED` это может быть участие в уже открытой транзакции, а окончательный commit выполнит внешняя граница. Правила rollback, состояние ресурса и ошибки commit определяют итог; одного нормального возврата из тела метода недостаточно.\n\nВажные атрибуты `@Transactional`:\n\n- `propagation`: определяет поведение транзакции (`REQUIRED` — по умолчанию, использовать текущую или создать новую; `REQUIRES_NEW` — всегда новая, текущая приостанавливается; `NESTED` — savepoint внутри текущей; `SUPPORTS`, `NOT_SUPPORTED`, `MANDATORY` — требует существующую, иначе исключение; `NEVER`).\n- `isolation`: определяет уровень изоляции базы данных (`READ_COMMITTED`, `REPEATABLE_READ`, и т.д.).\n- `rollbackFor`: позволяет указать checked-исключения, при которых также должен происходить откат транзакции (по умолчанию откат только на `RuntimeException` и `Error`).\n- `readOnly`: сигнал о режиме чтения. При интеграции с Hibernate Spring может менять flush mode и режим read-only сессии для снижения накладных расходов. Точное поведение зависит от менеджера и провайдера; переносимой гарантии запрета записи нет.\n- `timeout`: максимальная длительность транзакции в секундах.\n\n```java\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class TransferService {\n\n    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.SERIALIZABLE)\n    public void transferMoney(String fromAccount, String toAccount, BigDecimal amount) {\n        // Логика перевода. При выбросе исключения, изменения в БД будут отменены.\n        accountRepository.debit(fromAccount, amount);\n        accountRepository.credit(toAccount, amount);\n    }\n}\n```\n\nЛовушки, о которых спрашивают почти всегда:\n\n- Прокси перехватывает только внешние вызовы. Self-invocation — вызов `@Transactional`-метода из другого метода того же бина — не применит настройки внутренней аннотации. Уже открытая внешняя транзакция продолжит действовать (подробно в вопросе 12).\n- Аннотация на `private`-методе молча игнорируется.\n- Если исключение перехвачено внутри метода, interceptor видит нормальный возврат и может попытаться выполнить commit. Однако ресурс или вложенный участник могли уже пометить транзакцию rollback-only. Симметричная проблема: вложенный `@Transactional`-участник пометил общую транзакцию rollback-only, вы поймали его исключение и пошли дальше — на коммите получите `UnexpectedRollbackException`.\n- Для современных proxy-based конфигураций Spring 6.x аннотации интерфейса поддерживаются и с class-based прокси. Практичнее аннотировать конкретный класс/метод; AspectJ weaving не наследует аннотации интерфейсов как аннотации реализации. Начиная со Spring 6.0 class-based транзакционный прокси по умолчанию поддерживает также protected/package-visible методы; интерфейсные вызовы через JDK-прокси должны быть public."
+  },
+  "7.29": {
+   "id": "7.29",
+   "chapter": 7,
+   "num": 29,
+   "pos": 20,
+   "order": 273,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Think-through: why didn't REQUIRES_NEW inside the same service save the audit record?",
+   "titleRu": "На подумать: почему REQUIRES_NEW внутри того же сервиса не спас аудит?",
+   "prevId": "7.8",
+   "nextId": "7.30",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#29-на-подумать-почему-requires_new-внутри-того-же-сервиса-не-спас-аудит",
+   "bodyRu": "Условие: внешний вызов `place()` проходит через Spring-прокси. Оба метода находятся в одном бине; после записи аудита `place()` выбрасывает исключение. Сохранится ли аудит?\n\n```java\n@Transactional\npublic void place() {\n    orders.save(order);\n    audit();\n    throw new IllegalStateException(\"fail\");\n}\n\n@Transactional(propagation = Propagation.REQUIRES_NEW)\npublic void audit() {\n    auditRepository.save(entry);\n}\n```\n\n:::details Разбор\nАудит откатится вместе с заказом, если репозиторий использует тот же транзакционный ресурс. Вызов `audit()` идёт через `this`, поэтому транзакционный interceptor внутреннего метода не вызывается. Открыта одна физическая транзакция, начатая прокси для `place()`. Ошибочно говорить, что «внутри вообще нет транзакции»: существующая транзакция продолжает действовать, игнорируется именно настройка внутренней границы.\n\nЧтобы аудит фиксировался независимо, выделяют `AuditService` и вызывают его внедрённый прокси либо используют отдельный `TransactionTemplate` с нужным propagation. После исправления аудит может пережить откат заказа. Его содержание должно отражать попытку операции, а не ложно утверждать, что заказ создан. Проверку делают интеграционным тестом: вызывают внешний бин, ловят ошибку за транзакционной границей, читают обе таблицы в новой транзакции.\n\nИзменение propagation не решает все проблемы. Независимая транзакция обычно требует ещё одно соединение, а запись со ссылкой на незакоммиченный заказ может блокироваться или нарушать внешний ключ. Не следует лечить self-invocation включением circular dependencies и self-injection по всему приложению: явная граница операции понятнее и проще проверяется.\n\n:::"
+  },
+  "7.30": {
+   "id": "7.30",
+   "chapter": 7,
+   "num": 30,
+   "pos": 21,
+   "order": 274,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Why do you get UnexpectedRollbackException after catching an exception?",
+   "titleRu": "Почему после перехваченного исключения возникает UnexpectedRollbackException?",
+   "prevId": "7.29",
+   "nextId": "7.31",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#30-почему-после-перехваченного-исключения-возникает-unexpectedrollbackexception",
+   "bodyRu": "Перехват Java-исключения не снимает признак `rollback-only` у уже испорченной транзакции. При `REQUIRED` несколько вызовов через разные прокси образуют логические границы, но могут использовать одну физическую транзакцию. Внутренний interceptor видит `RuntimeException` и помечает общую транзакцию для отката. Внешний метод ловит ошибку, нормально возвращается, однако подтвердить изменения уже нельзя.\n\n```java\n@Transactional\npublic void checkout() {\n    orders.save(order);\n    try {\n        inventory.reserve(); // другой бин, REQUIRED\n    } catch (OutOfStockException ex) {\n        log.info(\"Резерв не получен\");\n    }\n}\n```\n\nНа завершении внешней границы вызывающая сторона получает `UnexpectedRollbackException`, чтобы не принять откат за успешный commit. Сама СУБД или JPA-провайдер тоже могут перевести транзакцию в состояние, в котором продолжать запись нельзя. Поэтому утверждение «поймали исключение — всё обязательно закоммитится» неверно.\n\nВыбор исправления зависит от смысла операции. Если заказ без резерва недопустим, ошибку возвращают вызывающей стороне и откатывают всё. Если отказ резерва — ожидаемый бизнес-результат, его можно выразить значением результата до аварийной записи; `noRollbackFor` уместен только при действительно допустимом commit и работоспособном ресурсе. Для независимой операции рассматривают отдельную транзакцию, но принимают её последствия для атомарности. После ошибки constraint не стоит выполнять несколько новых SQL «на удачу»: сначала нужно завершить неуспешную транзакцию."
+  },
+  "7.31": {
+   "id": "7.31",
+   "chapter": 7,
+   "num": 31,
+   "pos": 22,
+   "order": 275,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "How do checked exceptions and rollbackFor affect the transaction outcome?",
+   "titleRu": "Как checked exceptions и rollbackFor влияют на результат транзакции?",
+   "prevId": "7.30",
+   "nextId": "7.32",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#31-как-checked-exceptions-и-rollbackfor-влияют-на-результат-транзакции",
+   "bodyRu": "В стандартной конфигурации Spring откатывает декларативную транзакцию при вышедших через границу `RuntimeException` и `Error`. Проверяемое исключение само по себе означает commit, если ресурс не потребовал откат. Тип исключения здесь — техническое правило, которое не всегда совпадает с бизнес-смыслом отказа.\n\n```java\n@Transactional(rollbackFor = IOException.class)\npublic void importPayments(Path file) throws IOException {\n    payments.save(header);\n    parser.readRemaining(file); // IOException должна отменить header\n}\n```\n\nБез `rollbackFor` запись заголовка могла бы сохраниться, хотя импорт не завершён. Правило нужно проверять у внешнего вызывающего кода: исключение из тела метода и итог транзакции — разные наблюдения. Если метод перехватил `IOException` и вернул статус, interceptor вообще не увидит ошибку; правило `rollbackFor` не анализирует лог-файлы. Тогда либо возвращают исключение через границу, либо явно управляют результатом транзакции.\n\nВ Spring Framework 6.2 появился глобальный выбор `@EnableTransactionManagement(rollbackOn = RollbackOn.ALL_EXCEPTIONS)`. Это полезная согласованная политика, но её изменение в существующем сервисе меняет поведение checked exceptions и требует проверки сценариев, ранее сохранявших частичный результат. Явные правила конкретной транзакции учитываются поверх выбранного значения по умолчанию.\n\nПредпочитайте типы в `rollbackFor`/`noRollbackFor`, а не строковые шаблоны имён исключений: слишком широкий шаблон может случайно совпасть с другим классом. Откат БД не отменяет уже отправленный HTTP-запрос или письмо — для таких эффектов нужны отдельные гарантии доставки и компенсации."
+  },
+  "7.32": {
+   "id": "7.32",
+   "chapter": 7,
+   "num": 32,
+   "pos": 23,
+   "order": 276,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Think-through: why did REQUIRES_NEW exhaust the connection pool?",
+   "titleRu": "На подумать: почему REQUIRES_NEW исчерпал пул соединений?",
+   "prevId": "7.31",
+   "nextId": "7.33",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#32-на-подумать-почему-requires_new-исчерпал-пул-соединений",
+   "bodyRu": "Условие: десять рабочих потоков уже открыли внешние JDBC-транзакции и удерживают по соединению. Размер пула — десять. Затем каждый поток синхронно вызывает другой бин с `REQUIRES_NEW`. База почти не загружена, но запросы зависают. Где узкое место?\n\n:::details Разбор\nПриостановка внешней транзакции не возвращает её соединение в пул. Внутренней независимой транзакции требуется своё соединение, а свободных нет. Все десять потоков ждут ресурс, который сами освободят только после завершения внутренних вызовов. Обычно ожидание заканчивается timeout получения соединения; отсутствие высокой загрузки CPU или БД не опровергает проблему.\n\nДля этого конкретного сценария один дополнительный слот позволяет внутренним операциям проходить последовательно, если нет других блокировок. Это минимум для прогресса при заданных условиях, а не универсальная формула производительности. При глубокой вложенности, других потребителях пула и требованиях к задержке нужен иной расчёт. Увеличение пула до сотен соединений без проверки возможностей БД тоже опасно.\n\nДиагностика сопоставляет active/pending connections, время ожидания пула и thread dump. Нагрузочный тест должен одновременно доводить потоки до внутреннего вызова, иначе одиночный тест не воспроизведёт насыщение. Исправления: убрать ненужную независимую границу, сократить внешнюю транзакцию, ограничить конкурентность либо обоснованно увеличить пул. Если внутренний аудит ждёт блокировку, удерживаемую внешней транзакцией, даже свободное соединение не поможет. Поэтому сначала рисуют границы ресурсов и блокировок, а уже затем меняют численные настройки.\n\n:::"
+  },
+  "7.33": {
+   "id": "7.33",
+   "chapter": 7,
+   "num": 33,
+   "pos": 24,
+   "order": 277,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "How does NESTED differ from REQUIRES_NEW for a partial rollback?",
+   "titleRu": "Чем NESTED отличается от REQUIRES_NEW при частичном откате?",
+   "prevId": "7.32",
+   "nextId": "7.34",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#33-чем-nested-отличается-от-requires_new-при-частичном-откате",
+   "bodyRu": "`NESTED` обычно означает savepoint в той же физической JDBC-транзакции. Откат внутреннего участка возвращает состояние БД к savepoint; успешный участок ещё не становится долговечным. Если внешняя транзакция позже откатится, исчезнут и его изменения. `REQUIRES_NEW` использует независимую физическую транзакцию, чей commit может пережить откат внешней.\n\nНапример, импорт содержит заголовок и необязательную строку. В JDBC-сервисе внутренний вызов через другой бин с `NESTED` может откатить невалидную строку, а внешний — сохранить заголовок и остальные строки. Для аудита, который должен сохраниться даже после общего отказа импорта, такой savepoint не подходит: независимость даёт другое поведение, а не просто другое имя аннотации.\n\nПоддержка зависит от менеджера транзакций, драйвера и используемого ресурса. `DataSourceTransactionManager` работает с JDBC savepoints. Нельзя автоматически переносить это ожидание на JPA: savepoint базы не обязан откатывать состояние уже загруженных сущностей в persistence context. Получится расхождение между объектами в памяти и таблицами. Возможности `JpaTransactionManager` следует проверять для конкретного пути доступа, а не считать вложенные JPA-транзакции гарантированной функцией.\n\nЧастая ошибка — назвать `NESTED` «новой независимой транзакцией с меньшими накладными расходами». Важнее спросить, какие данные должны пережить внешний rollback. Если требуется продолжать обработку после отдельных ошибок, иногда проще сделать каждую запись отдельной верхнеуровневой транзакцией и хранить прогресс импорта явно."
+  },
+  "7.34": {
+   "id": "7.34",
+   "chapter": 7,
+   "num": 34,
+   "pos": 25,
+   "order": 278,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Why might isolation or timeout on an inner annotation change nothing?",
+   "titleRu": "Почему внутренняя аннотация isolation или timeout может ничего не изменить?",
+   "prevId": "7.33",
+   "nextId": "7.35",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#34-почему-внутренняя-аннотация-isolation-или-timeout-может-ничего-не-изменить",
+   "bodyRu": "При `REQUIRED` метод, присоединившийся к существующей физической транзакции, обычно наследует её характеристики. Объявленный у него `SERIALIZABLE` не превращает уже открытую `READ_COMMITTED`-транзакцию в более строгую. Аналогично локальный timeout не обязан стать новым таймером для всего вызова.\n\n```java\n@Transactional(isolation = Isolation.READ_COMMITTED)\npublic void reserve() {\n    stock.checkAndUpdate(); // другой бин, REQUIRED + SERIALIZABLE\n}\n```\n\nЕсли автор `stock` рассчитывал на сериализацию, операция может нарушить инвариант под конкуренцией. Сначала находят фактическую внешнюю границу и проверяют SQL, блокировки и ограничения базы. В менеджерах, наследующих `AbstractPlatformTransactionManager`, настройка `setValidateExistingTransaction(true)` помогает выявить несовместимые объявления, вместо молчаливого присоединения. Она не повышает уровень автоматически и не заменяет тест с конкурирующими транзакциями.\n\n`readOnly` также не является переносимым запретом SQL-записи. Это сигнал менеджеру и ресурсу для оптимизации; фактическая защита зависит от драйвера и настроек СУБД. Для запрета нужны проверенные гарантии самой базы или права доступа.\n\nОтдельная ловушка: transaction timeout не равен общему deadline HTTP-запроса. Он применяется конкретным менеджером и ресурсами, может влиять на SQL statements, но не обязан прерывать произвольный Java-цикл или сетевой вызов. Таймауты клиента, ожидания пула и БД согласуют по бюджету операции; транзакцию не держат открытой, пока медленный внешний сервис думает над ответом."
+  },
+  "7.35": {
+   "id": "7.35",
+   "chapter": 7,
+   "num": 35,
+   "pos": 26,
+   "order": 279,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "When does TransactionTemplate make a transaction boundary clearer than an annotation?",
+   "titleRu": "Когда TransactionTemplate делает границу операции понятнее аннотации?",
+   "prevId": "7.34",
+   "nextId": "7.14",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#35-когда-transactiontemplate-делает-границу-операции-понятнее-аннотации",
+   "bodyRu": "`TransactionTemplate` полезен, когда транзакция занимает только небольшой фрагмент метода либо её результат нужно обработать после фактического commit. Он выполняет callback через `PlatformTransactionManager`; вызов через Spring AOP-прокси для этого не нужен. Это позволяет убрать проблему self-invocation, но не избавляет от выбора propagation и ресурсов.\n\n```java\npublic Receipt process(Command command) {\n    RemoteData data = client.fetch(command.id());\n    return transactionTemplate.execute(status -> {\n        Order order = repository.save(toOrder(data));\n        return new Receipt(order.getId());\n    });\n}\n```\n\nСеть здесь вызывается до открытия транзакции, поэтому соединение не удерживается во время ожидания HTTP. При стандартном `REQUIRED` и отсутствии внешней транзакции callback и commit завершаются до возврата `execute()`. Ошибку commit можно обработать вокруг этого вызова. Если внешняя транзакция уже существует, шаблон может присоединиться к ней, и окончательный commit случится позже — это принципиальное ограничение примера.\n\nУ `TransactionTemplate` общая конфигурация, поэтому её задают при создании, а не меняют propagation в singleton-объекте перед каждым вызовом: конкурентные запросы могут повлиять друг на друга. Для другой политики создают отдельный настроенный экземпляр.\n\nЧастая ошибка — выполнить внешнее списание внутри callback и считать его атомарным с БД. При rollback удалится строка, но не сетевой эффект. Для согласования независимых систем нужны идемпотентность, outbox или компенсации. Для реактивного менеджера применяется `TransactionalOperator`, а не блокирующий шаблон поверх `Mono`."
+  },
+  "7.14": {
+   "id": "7.14",
+   "chapter": 7,
+   "num": 14,
+   "pos": 27,
+   "order": 280,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Spring Data JPA: derived queries, @Query, projections and pagination",
+   "titleRu": "Spring Data JPA: derived queries, @Query, проекции и пагинация",
+   "prevId": "7.35",
+   "nextId": "7.47",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#14-spring-data-jpa-derived-queries-query-проекции-и-пагинация",
+   "bodyRu": "Spring Data JPA генерирует реализацию репозиториев сама: вы объявляете интерфейс, наследующий `JpaRepository`, а запросы строятся из имён методов или аннотаций.\n\n**Derived query methods** — запрос парсится из имени метода:\n\n```java\npublic interface UserRepository extends JpaRepository<User, Long> {\n\n    List<User> findByStatusAndCreatedAtAfter(Status status, LocalDateTime date);\n\n    Optional<User> findFirstByEmailOrderByCreatedAtDesc(String email);\n\n    long countByStatus(Status status);\n}\n```\n\n**@Query** — когда имя метода стало нечитаемым или нужен join/fetch. JPQL по умолчанию, `nativeQuery = true` для чистого SQL:\n\n```java\n@Query(\"select u from User u join fetch u.orders where u.status = :status\")\nList<User> findActiveWithOrders(@Param(\"status\") Status status);\n\n@Query(value = \"select * from users where age > ?1\", nativeQuery = true)\nList<User> findAdults(int minAge);\n\n@Modifying\n@Query(\"update User u set u.status = :status where u.id = :id\")\nint updateStatus(@Param(\"id\") Long id, @Param(\"status\") Status status);\n```\n\n`@Modifying`-запросы требуют транзакции и по умолчанию не синхронизируют persistence context — после них контекст может содержать устаревшие сущности (лечится `clearAutomatically = true`).\n\n**Проекции** — способ не тянуть всю сущность. Interface-based проекция: объявляете интерфейс с геттерами, Spring создаёт прокси, Hibernate сам подставит нужные колонки в SELECT. DTO-проекция — через `new` в JPQL (`select new com.example.UserDto(u.name, u.email) ...`).\n\n**Пагинация** — через `Pageable`:\n\n```java\nPage<User> findByStatus(Status status, Pageable pageable);\n\n// вызов\nPage<User> page = userRepository.findByStatus(\n        Status.ACTIVE, PageRequest.of(0, 20, Sort.by(\"createdAt\").descending()));\n```\n\n`Page` предоставляет общее число элементов и может потребовать дополнительный count-запрос; некоторые случаи Spring Data оптимизирует без него. На больших таблицах такой count бывает дорогим. Если нужна только кнопка «далее», берите `Slice` — он читает на одну запись больше лимита и не делает count."
+  },
+  "7.47": {
+   "id": "7.47",
+   "chapter": 7,
+   "num": 47,
+   "pos": 28,
+   "order": 281,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "How do you build a search with optional filters and keep the organization restriction?",
+   "titleRu": "Как составить поиск с необязательными фильтрами и сохранить ограничение по организации?",
+   "prevId": "7.14",
+   "nextId": "7.26",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#47-как-составить-поиск-с-необязательными-фильтрами-и-сохранить-ограничение-по-организации",
+   "bodyRu": "В Spring Data JPA `Specification<T>` описывает условие Criteria-запроса. Для поиска заказов сформируйте обязательный фильтр по организации пользователя и добавляйте к нему выбранные ограничения. Репозиторий для такого вызова реализует `JpaSpecificationExecutor<Order>`.\n\n```java\nSpecification<Order> spec = (root, query, cb) ->\n        cb.equal(root.get(\"tenantId\"), currentTenantId);\nif (status != null) {\n    spec = spec.and((root, query, cb) -> cb.equal(root.get(\"status\"), status));\n}\nreturn orders.findAll(spec, pageable);\n```\n\nКогда поиск допускает «открытый заказ или заказ с пометкой», группируйте условия как `tenant AND (open OR flagged)`. Выражение `(tenant AND open) OR flagged` вернёт помеченные заказы других организаций. Проверьте результат на двух организациях с одинаковыми статусами и флагами. Идентификатор организации берите из проверенного контекста доступа."
+  },
+  "7.26": {
+   "id": "7.26",
+   "chapter": 7,
+   "num": 26,
+   "pos": 29,
+   "order": 282,
+   "section": {
+    "ru": "Прокси, транзакции и доступ к данным",
+    "en": "Proxies, transactions and data access"
+   },
+   "titleEn": "Lombok: what it generates and its traps with JPA entities",
+   "titleRu": "Lombok: что генерирует и ловушки с JPA-сущностями",
+   "prevId": "7.47",
+   "nextId": "7.13",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#26-lombok-что-генерирует-и-ловушки-с-jpa-сущностями",
+   "bodyRu": "Lombok — это annotation processor: на этапе компиляции он дописывает код прямо в AST, и в байткод попадает обычный Java-код, как будто вы написали его руками. В рантайме Lombok не участвует. Побочное следствие — IDE без плагина не видит сгенерированные методы и подчёркивает код красным.\n\nОсновные аннотации:\n\n- `@Data` — комбо: геттеры и сеттеры на все поля, `toString()`, `equals()`/`hashCode()` по всем полям, конструктор для `final`-полей.\n- `@Value` — immutable-вариант: класс и поля становятся `final`, генерируются только геттеры, конструктор на всё, `equals`/`hashCode`/`toString`. Удобен для DTO.\n- `@Builder` — паттерн «строитель»: `UserDto.builder().name(\"a\").build()`. На пару с `@Value` даёт удобный конструктор для immutable-объектов.\n- `@NoArgsConstructor`, `@AllArgsConstructor`, `@RequiredArgsConstructor` — конструкторы; `@Slf4j` — поле `log`.\n\nНа DTO это всё безобидно и экономит кучу кода. Проблемы начинаются, когда `@Data` вешают на JPA-сущность — на собеседовании это вопрос с подвохом, и ждут, что вы назовёте обе ловушки.\n\n**Ловушка 1: `equals()`/`hashCode()` по всем полям.** Во-первых, в «все поля» попадают ленивые коллекции и связи — вызов `equals()` за пределами транзакции ловит `LazyInitializationException`, а внутри транзакции молча грузит полбазы. Во-вторых, если сравнение основано только на nullable id, две новые сущности с `id = null` могут ошибочно оказаться равны. У `@Data` сравниваются и другие включённые поля, поэтому одного совпадения null-id ещё недостаточно для такого вывода. А после сохранения `id` появляется, `hashCode()` меняется — и сущность «теряется» в `HashSet`, куда её положили до сохранения. Рабочее правило: `equals`/`hashCode` по бизнес-ключу (email, номер договора), либо по `id` с константным `hashCode()` (чтобы он не менялся), либо вообще не переопределять.\n\n**Ловушка 2: `toString()` по всем полям.** Тот же механизм: `toString()` трогает ленивые коллекции → `LazyInitializationException` вне транзакции или каскад запросов и N+1 внутри. А при двунаправленных связях `toString()` ещё и зацикливается: `Order` печатает `Customer`, тот печатает заказы. Лечится `@ToString.Exclude` на связях и коллекциях, но проще не создавать проблему.\n\nПлюс `@Data` генерирует сеттеры на всё подряд, что ломает инкапсуляцию сущности — менять состояние должны бизнес-методы, а не `setStatus()` откуда попало.\n\nПрактический итог, который обычно озвучивают на собеседовании: на сущностях — минимальный набор (`@Getter`, `@NoArgsConstructor`, при необходимости `@Setter` на отдельные поля), `equals`/`hashCode`/`toString` писать осознанно; `@Data`/`@Value`/`@Builder` — для DTO, где этих проблем нет."
+  },
+  "7.13": {
+   "id": "7.13",
+   "chapter": 7,
+   "num": 13,
+   "pos": 30,
+   "order": 283,
+   "section": {
+    "ru": "Асинхронность, события и кэш",
+    "en": "Async, events and caching"
+   },
+   "titleEn": "Async and scheduled execution: @Async and @Scheduled",
+   "titleRu": "Асинхронное и плановое выполнение: @Async и @Scheduled",
+   "prevId": "7.26",
+   "nextId": "7.40",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#13-асинхронное-и-плановое-выполнение-async-и-scheduled",
+   "bodyRu": "`@Async` передаёт выполнение исполнителю, `@Scheduled` регистрирует запуск по расписанию. Поддержку включают `@EnableAsync` и `@EnableScheduling`. В стандартном режиме `@Async` работает через AOP-прокси, поэтому self-invocation его обходит. `@Scheduled` обнаруживается отдельным bean post-processor и регистрируется в scheduler: это не тот же механизм проксирования. Прямой вызов scheduled-метода просто выполняет обычный метод, а не планирует новый запуск. Для обычного scheduled-метода нужны отсутствие аргументов и, как правило, игнорируемый результат; public не является универсальным требованием.\n\n```java\n@Service\npublic class MailService {\n\n    @Async\n    public CompletableFuture<Void> sendReport(String email) {\n        // выполнится в потоке из пула\n        return CompletableFuture.completedFuture(null);\n    }\n\n    @Scheduled(fixedDelay = 60_000) // каждые 60 секунд после завершения предыдущего запуска\n    public void cleanupTempFiles() { ... }\n\n    @Scheduled(cron = \"0 0 3 * * *\") // каждый день в 03:00\n    public void nightlyJob() { ... }\n}\n```\n\nПулы потоков — здесь кроется основной подвох:\n\n- В типичной автоконфигурации Boot 3.x без virtual threads `@Async` использует `ThreadPoolTaskExecutor` (`applicationTaskExecutor`): core pool 8 потоков, очередь по умолчанию неограниченная. Пользовательский executor или `AsyncConfigurer` меняет выбор. При Java 21+ и `spring.threads.virtual.enabled=true` Boot 3.2+ использует другую стратегию исполнения на virtual threads. Это значит, что при нагрузке задачи копятся в очереди, а потоки сверх восьми не создаются — можно получить часовую задержку вместо параллелизма.\n- Если Spring не нашёл настроенный executor (уникальный `TaskExecutor` либо `Executor` с именем `taskExecutor`), fallback — `SimpleAsyncTaskExecutor`. В обычном режиме он создаёт поток на задачу, а не ограниченный пул. При высокой конкурентности без ограничения это может исчерпать ресурсы.\n- Без пользовательского scheduler обычная конфигурация использует один scheduler-поток: долгий запуск задерживает другие задачи на нём. Стратегия меняется при пользовательском scheduler и virtual threads, поэтому фактическую конфигурацию проверяют по версии Boot и настройкам.\n\nНа практике обычно объявляют свой пул явно:\n\n```java\n@Bean(name = \"mailExecutor\")\npublic Executor mailExecutor() {\n    ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();\n    executor.setCorePoolSize(4);\n    executor.setMaxPoolSize(8);\n    executor.setQueueCapacity(100);\n    executor.initialize();\n    return executor;\n}\n\n@Async(\"mailExecutor\")\npublic CompletableFuture<Void> sendReport(String email) { ... }\n```\n\nДля `@Scheduled` размер пула задаётся через `spring.task.scheduling.pool.size`. Ещё одно ограничение: исключение из `@Async`-метода, возвращающего `void`, нельзя получить вызывающей стороне как обычное исключение; по умолчанию оно логируется — для осмысленной обработки нужен `AsyncUncaughtExceptionHandler` или возврат `Future`."
+  },
+  "7.40": {
+   "id": "7.40",
+   "chapter": 7,
+   "num": 40,
+   "pos": 31,
+   "order": 284,
+   "section": {
+    "ru": "Асинхронность, события и кэш",
+    "en": "Async, events and caching"
+   },
+   "titleEn": "What gets lost at the @Async boundary: the transaction, MDC and SecurityContext?",
+   "titleRu": "Что теряется на границе @Async: транзакция, MDC и SecurityContext?",
+   "prevId": "7.13",
+   "nextId": "7.42",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#40-что-теряется-на-границе-async-транзакция-mdc-и-securitycontext",
+   "bodyRu": "У обычного императивного Spring-транзакционного менеджера транзакция привязана к потоку. Передача задачи исполнителю не переносит в новый поток соединение, persistence context и незавершённую транзакцию. Если асинхронному обработчику нужна БД, он начинает собственную транзакционную операцию через отдельный сервис. Передавать ему управляемую JPA-сущность с lazy-связями рискованно; лучше передать id или неизменяемый снимок данных.\n\nНапример, `create()` сохраняет заказ и сразу вызывает другой бин `@Async notify(id)`. Задача может начать чтение до commit и не найти строку. Решение — запуск после успешного commit, а при требовании надёжной доставки — запись задания/outbox в той же транзакции. Один executor не даёт долговечности: процесс может завершиться между commit и выполнением задачи.\n\nMDC и `SecurityContext` требуют отдельного решения. Для MDC применяют `TaskDecorator`, который захватывает нужные значения при отправке и восстанавливает предыдущее состояние рабочего потока в `finally`. Для безопасности существуют `DelegatingSecurityContextAsyncTaskExecutor` и родственные обёртки Spring Security. Простое наследование ThreadLocal не решает переиспользование потоков пула.\n\nПереносить нужно только необходимый контекст, понимая его срок жизни. Идентификатор пользователя как данные команды и полномочия выполнения — разные вещи; права на отложенную операцию могут измениться. Ошибки результата `CompletableFuture` необходимо наблюдать, а для `void` требуется обработчик ошибок. Ошибка фоновой задачи уже не может откатить ранее подтверждённый HTTP-запрос."
+  },
+  "7.42": {
+   "id": "7.42",
+   "chapter": 7,
+   "num": 42,
+   "pos": 32,
+   "order": 285,
+   "section": {
+    "ru": "Асинхронность, события и кэш",
+    "en": "Async, events and caching"
+   },
+   "titleEn": "How do you make @Scheduled run only once across several application instances?",
+   "titleRu": "Как обеспечить единственный запуск @Scheduled в нескольких экземплярах приложения?",
+   "prevId": "7.40",
+   "nextId": "7.18",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#42-как-обеспечить-единственный-запуск-scheduled-в-нескольких-экземплярах-приложения",
+   "bodyRu": "`@Scheduled` планирует выполнение внутри каждого ApplicationContext. Два экземпляра приложения обычно запустят одну и ту же задачу независимо. Увеличение или уменьшение пула scheduler не создаёт координацию между процессами. Даже один экземпляр может повторить работу после перезапуска, если результат предыдущего запуска неизвестен.\n\nНапример, три pod каждую минуту выбирают просроченные платежи и отправляют уведомления. Проверка `if (!sent)` перед отправкой не защищает от гонки: несколько исполнителей прочитают одно состояние одновременно. Рабочие варианты — атомарный захват записей в БД с lease, распределённая блокировка с ограничением срока, либо внешний scheduler, создающий устойчивые задания. После захвата каждое действие всё равно проектируют идемпотентным по ключу платежа и типу уведомления.\n\nПри lease важны время истечения, продление, аварийное завершение и защита от старого владельца, который продолжил работу после потери аренды. Одного обещания «блокировку держим пять минут» недостаточно, если задача может работать десять. Для критичных операций применяют проверку актуального владельца/версии на стороне ресурса.\n\n`fixedDelay` задаёт задержку между завершением и новым запуском данного расписания, а cron — календарные моменты; часовой пояс указывают явно через `zone`, если он относится к бизнес-правилу. На собеседовании стоит разделять две гарантии: один текущий исполнитель и один бизнес-эффект. Первая сама по себе не даёт вторую при сбоях и повторах."
+  },
+  "7.18": {
+   "id": "7.18",
+   "chapter": 7,
+   "num": 18,
+   "pos": 33,
+   "order": 286,
+   "section": {
+    "ru": "Асинхронность, события и кэш",
+    "en": "Async, events and caching"
+   },
+   "titleEn": "Events in Spring: ApplicationEvent and @EventListener",
+   "titleRu": "События в Spring: ApplicationEvent и @EventListener",
+   "prevId": "7.42",
+   "nextId": "7.41",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#18-события-в-spring-applicationevent-и-eventlistener",
+   "bodyRu": "События — способ слабо связать компоненты: один бин публикует факт («заказ создан»), другие реагируют, не зная об издателе.\n\n```java\npublic record OrderCreatedEvent(Long orderId) {}\n\n@Service\npublic class OrderService {\n    private final ApplicationEventPublisher publisher;\n\n    public OrderService(ApplicationEventPublisher publisher) {\n        this.publisher = publisher;\n    }\n\n    public void create() {\n        publisher.publishEvent(new OrderCreatedEvent(42L));\n    }\n}\n\n@Component\npublic class NotificationListener {\n\n    @EventListener\n    public void onOrderCreated(OrderCreatedEvent event) {\n        // отправить уведомление\n    }\n}\n```\n\nПо умолчанию слушатель выполняется синхронно в потоке издателя, и исключение в слушателе улетит обратно в издателя. `@Async` на слушателе делает обработку асинхронной, `@Order` управляет порядком нескольких слушателей. Также можно вернуть из слушателя новое событие — контейнер опубликует его (цепочка событий).\n\nКлассическая проблема — событие внутри транзакции. `@EventListener` сработает сразу при публикации, то есть до коммита: слушатель может уйти в другой сервис за данными, которых в БД ещё нет, или отправить письмо о заказе, который потом откатится. Решение — `@TransactionalEventListener` с фазами:\n\n```java\n@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)\npublic void onOrderCreated(OrderCreatedEvent event) { ... }\n```\n\nФазы: `AFTER_COMMIT` (по умолчанию — только если транзакция успешно закоммичена), `AFTER_ROLLBACK`, `AFTER_COMPLETION` (в любом случае, аналог finally), `BEFORE_COMMIT` (ещё можно дозаписать в ту же транзакцию). Если транзакции не было вообще, слушатель по умолчанию не выполнится — изменить это можно флагом `fallbackExecution = true`."
+  },
+  "7.41": {
+   "id": "7.41",
+   "chapter": 7,
+   "num": 41,
+   "pos": 34,
+   "order": 287,
+   "section": {
+    "ru": "Асинхронность, события и кэш",
+    "en": "Async, events and caching"
+   },
+   "titleEn": "Why doesn't AFTER_COMMIT yet guarantee that changes are saved and the event is delivered?",
+   "titleRu": "Почему AFTER_COMMIT ещё не гарантирует сохранение изменений и доставку события?",
+   "prevId": "7.18",
+   "nextId": "7.19",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#41-почему-after_commit-ещё-не-гарантирует-сохранение-изменений-и-доставку-события",
+   "bodyRu": "`@TransactionalEventListener(AFTER_COMMIT)` означает, что слушатель вызывается после успешного commit. Это устраняет преждевременное уведомление о ещё неподтверждённых данных, но не делает обработку отдельной надёжной транзакцией. Ресурсы завершённой транзакции могут ещё быть доступны; запись, выполненная через них без новой границы, не получит нового commit автоматически.\n\n```java\n@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)\npublic void on(OrderCreated event) {\n    deliveryService.createTask(event.orderId());\n}\n\n// В отдельном бине:\n@Transactional(propagation = Propagation.REQUIRES_NEW)\npublic void createTask(long orderId) {\n    tasks.save(new DeliveryTask(orderId));\n}\n```\n\nНовая транзакция делает запись задания самостоятельной, однако остаётся окно отказа: процесс может упасть после commit заказа и до записи задания. Для обязательной доставки заказ и outbox-запись сохраняют атомарно в исходной БД-транзакции, а отдельный worker повторяет публикацию. Потребитель должен быть идемпотентным, потому что повтор после сбоя может дать дубль.\n\nЕсли активной транзакции нет, такой слушатель по умолчанию не вызывается; `fallbackExecution = true` меняет это поведение и требует осознанной семантики. Ошибка слушателя после commit уже не отменяет заказ. В стандартном императивном пути AFTER_COMMIT обрабатывается через callback afterCompletion: его ошибка логируется и не является надёжным каналом отказа вызывающему коду. Нужны отдельное наблюдение за обработкой и политика повторов, а при требовании доставки — устойчивое задание.\n\nЧастая ошибка — считать события `ApplicationEventPublisher` очередью сообщений. Внутрипроцессное событие не имеет журнала и подтверждения доставки. Выбор между обычным listener, after-commit listener и outbox зависит от допустимой потери, а не от количества аннотаций."
+  },
+  "7.19": {
+   "id": "7.19",
+   "chapter": 7,
+   "num": 19,
+   "pos": 35,
+   "order": 288,
+   "section": {
+    "ru": "Асинхронность, события и кэш",
+    "en": "Async, events and caching"
+   },
+   "titleEn": "Spring WebFlux: the reactive model, Mono and Flux",
+   "titleRu": "Spring WebFlux: реактивная модель, Mono и Flux",
+   "prevId": "7.41",
+   "nextId": "7.16",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#19-spring-webflux-реактивная-модель-mono-и-flux",
+   "bodyRu": "WebFlux — реактивный веб-стек Spring на Project Reactor. Вместо модели «поток на запрос» (Tomcat, пул из ~200 потоков, поток блокируется на каждом обращении к БД или внешнему API) здесь event loop: небольшое число потоков обслуживает тысячи соединений, а ожидание I/O не занимает поток. Сервер по умолчанию — Netty.\n\nДва базовых типа Reactor:\n\n- `Mono<T>` — асинхронный результат из 0..1 элемента.\n- `Flux<T>` — поток из 0..N элементов.\n\n```java\n@RestController\n@RequestMapping(\"/api/users\")\npublic class UserController {\n\n    @GetMapping(\"/{id}\")\n    public Mono<UserDto> getById(@PathVariable Long id) {\n        return userRepository.findById(id)\n                .map(UserDto::from)\n                .switchIfEmpty(Mono.error(new UserNotFoundException(id)));\n    }\n\n    @GetMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)\n    public Flux<UserDto> streamAll() {\n        return userRepository.findAll(); // Flux отдаёт элементы по мере готовности\n    }\n}\n```\n\nКлючевой момент для обычной холодной цепочки Reactor: работа запускается при подписке (`subscribe()`). Hot-источники могут генерировать данные независимо, а код, выполненный до сборки цепочки, уже мог произвести эффект. В WebFlux подписку делает сам фреймворк, когда контроллер вернул `Mono`/`Flux`. Вызов `block()` внутри реактивного конвейера убивает весь смысл модели.\n\n**Backpressure** — обратное давление: подписчик сообщает издателю, сколько элементов готов принять (`request(n)`), и издатель не выдаёт больше. Это позволяет согласовывать спрос, если все участники поддерживают протокол. `limitRate` меняет размер запросов, а `onBackpressureBuffer/Drop/Latest` задают поведение при избытке. Неограниченный buffer может сам исчерпать память; backpressure не делает произвольный источник автоматически безопасным.\n\nКогда WebFlux оправдан: высокая конкурентность на I/O-bound задачах (прокси, gateway, агрегаторы внешних API), стриминг (SSE, WebSocket), тысячи одновременных соединений при ограниченной памяти. Когда нет: обычный CRUD поверх JPA/JDBC — драйверы блокирующие, R2DBC имеет менее зрелую экосистему; CPU-bound логика реактивности не ускоряет; команда без опыта получит сложную отладку (стектрейсы реактивных цепочек — боль). Реактивность масштабирует количество одновременных запросов, но не делает один запрос быстрее."
+  },
+  "7.16": {
+   "id": "7.16",
+   "chapter": 7,
+   "num": 16,
+   "pos": 36,
+   "order": 289,
+   "section": {
+    "ru": "Асинхронность, события и кэш",
+    "en": "Async, events and caching"
+   },
+   "titleEn": "Caching: @Cacheable, @CacheEvict and @CachePut",
+   "titleRu": "Кэширование: @Cacheable, @CacheEvict и @CachePut",
+   "prevId": "7.19",
+   "nextId": "7.6",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#16-кэширование-cacheable-cacheevict-и-cacheput",
+   "bodyRu": "Абстракция кэша включается `@EnableCaching` и работает через прокси (да, self-invocation снова не сработает). Три основные аннотации:\n\n- `@Cacheable` — сначала ищет в кэше по ключу; если есть — возвращает из кэша, метод не выполняется; если нет — выполняет и кладёт результат.\n- `@CachePut` — метод выполняется всегда, результат обновляет кэш. Аннотация сама по себе не делает кэш атомарным с БД: при rollback или конкурирующих обновлениях согласованность нужно проектировать отдельно.\n- `@CacheEvict` — удаляет запись из кэша. `allEntries = true` чистит весь кэш, `beforeInvocation = true` удаляет до выполнения метода (полезно, если метод может упасть и запись надо инвалидировать в любом случае).\n\n```java\n@Service\npublic class ProductService {\n\n    @Cacheable(value = \"products\", key = \"#id\", condition = \"#id > 0\",\n               unless = \"#result == null\")\n    public Product getById(Long id) { ... }\n\n    @CachePut(value = \"products\", key = \"#product.id\")\n    public Product update(Product product) { ... }\n\n    @CacheEvict(value = \"products\", allEntries = true)\n    public void evictAll() { ... }\n}\n```\n\nКлюч строится по параметрам (по умолчанию — все аргументы через `SimpleKey`), в `key` доступен SpEL: `#id`, `#product.id`, `#result` (после выполнения, например в `unless`, ключах `CachePut` и `CacheEvict` при удалении после вызова). `condition` решает, кэшировать ли вызов вообще; `unless` — фильтрует уже полученный результат (не класть null — типичное применение).\n\nПровайдеры:\n\n- Простой in-memory провайдер (`ConcurrentMapCacheManager`) — без автоматического TTL и ограничения размера. Подходит там, где жизненный цикл и объём данных контролируются; для произвольного потока ключей опасен неограниченным ростом.\n- **Caffeine** — in-memory кэш с TTL, лимитом размера и статистикой. Стандарт для одноинстансовых приложений.\n- **Redis** — общий кэш для нескольких экземпляров. Он нужен, когда требуется общее состояние кэша; локальный Caffeine на каждом экземпляре тоже допустим при подходящей политике устаревания и инвалидации. Настраивается через `RedisCacheManager`, TTL — на уровне кэша:\n\n```java\n@Bean\npublic RedisCacheManager cacheManager(RedisConnectionFactory factory) {\n    RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig()\n            .entryTtl(Duration.ofMinutes(10));\n    return RedisCacheManager.builder(factory).cacheDefaults(config).build();\n}\n```\n\nЛовушка распределённого кэша: данные в Redis не умирают вместе с приложением, поэтому после рефакторинга класса старые сериализованные записи могут не десериализоваться — версионируйте ключи."
+  },
+  "7.6": {
+   "id": "7.6",
+   "chapter": 7,
+   "num": 6,
+   "pos": 37,
+   "order": 290,
+   "section": {
+    "ru": "Веб-слой и HTTP-клиенты",
+    "en": "The web layer and HTTP clients"
+   },
+   "titleEn": "Spring MVC and the Front Controller pattern (DispatcherServlet)",
+   "titleRu": "Spring MVC и паттерн Front Controller (DispatcherServlet)",
+   "prevId": "7.16",
+   "nextId": "7.10",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#6-spring-mvc-и-паттерн-front-controller-dispatcherservlet",
+   "bodyRu": "Spring MVC построен вокруг паттерна **Front Controller**. Роль Front Controller выполняет класс `DispatcherServlet`. Он является единой точкой входа для всех HTTP-запросов и управляет потоком их обработки.\n\n**Архитектура обработки запроса:**\n\n1. `DispatcherServlet` получает входящий HTTP-запрос.\n2. Обращается к `HandlerMapping`, чтобы определить, какой `Controller` должен обработать данный запрос.\n3. `HandlerAdapter` вызывает соответствующий метод контроллера.\n4. Контроллер выполняет бизнес-логику и возвращает объект `ModelAndView` (содержащий логическое имя представления и данные).\n5. `DispatcherServlet` передает логическое имя `ViewResolver`, который определяет конкретное представление (например, JSP, Thymeleaf).\n6. Представление рендерится и отправляется клиенту.\n\nВ современных RESTful-приложениях этапы 4, 5 и 6 заменяются аннотацией `@ResponseBody` (входящей в состав `@RestController`), при которой данные сразу конвертируются в JSON с помощью `HttpMessageConverter` (например, Jackson).\n\nЕщё один уровень детализации, который иногда спрашивают: привязку параметров метода контроллера (`@PathVariable`, `@RequestParam`, `@RequestBody`) выполняют `HandlerMethodArgumentResolver`'ы, а конвертацию тела запроса и ответа — `HttpMessageConverter`'ы (`MappingJackson2HttpMessageConverter` для JSON). Оба механизма расширяемы: можно написать свой resolver для кастомной аннотации."
+  },
+  "7.10": {
+   "id": "7.10",
+   "chapter": 7,
+   "num": 10,
+   "pos": 38,
+   "order": 291,
+   "section": {
+    "ru": "Веб-слой и HTTP-клиенты",
+    "en": "The web layer and HTTP clients"
+   },
+   "titleEn": "Building a RESTful API: @RestController, exception handling and validation",
+   "titleRu": "Создание RESTful API: @RestController, обработка исключений и валидация",
+   "prevId": "7.6",
+   "nextId": "7.46",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#10-создание-restful-api-restcontroller-обработка-исключений-и-валидация",
+   "bodyRu": "В Spring Boot создание REST API реализуется с помощью аннотации `@RestController`, которая объединяет `@Controller` и `@ResponseBody`.\n\n**Обработка исключений:**\nГлобальная обработка ошибок осуществляется с помощью механизма Controller Advice (аннотация `@RestControllerAdvice`). Это позволяет перехватывать исключения во всем приложении и возвращать стандартизированные ответы (например, объекты `ApiError`).\n\n**Валидация:**\nДля валидации входящих данных используется спецификация Bean Validation (Hibernate Validator) и аннотация `@Valid`.\n\n```java\nimport org.springframework.http.HttpStatus;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\n\n@RestController\n@RequestMapping(\"/api/users\")\npublic class UserController {\n\n    private final UserService userService;\n\n    public UserController(UserService userService) {\n        this.userService = userService;\n    }\n\n    @PostMapping\n    @ResponseStatus(HttpStatus.CREATED)\n    public UserDto createUser(@Valid @RequestBody UserRegistrationRequest request) {\n        return userService.registerUser(request);\n    }\n}\n\n// Глобальный обработчик исключений\n@RestControllerAdvice\npublic class GlobalExceptionHandler {\n\n    @ExceptionHandler(UserNotFoundException.class)\n    @ResponseStatus(HttpStatus.NOT_FOUND)\n    public ApiError handleUserNotFound(UserNotFoundException ex) {\n        return new ApiError(404, ex.getMessage());\n    }\n}\n```\n\nЧастые follow-up:\n\n- Разница аннотаций параметров: `@PathVariable` — переменная из пути (`/users/{id}`), `@RequestParam` — query-параметр (`?page=2`), `@RequestBody` — тело запроса, `@RequestHeader` — заголовок.\n- Для управления статусом и заголовками ответа вместо `@ResponseStatus` возвращают `ResponseEntity<T>`.\n- Начиная со Spring 6 / Boot 3 есть встроенная поддержка Problem Details for HTTP APIs (RFC 9457, заменивший RFC 7807): `ProblemDetail` и интерфейс `ErrorResponse` дают стандартизированный формат ошибок `application/problem+json`, свой `ApiError` городить необязательно."
+  },
+  "7.46": {
+   "id": "7.46",
+   "chapter": 7,
+   "num": 46,
+   "pos": 39,
+   "order": 292,
+   "section": {
+    "ru": "Веб-слой и HTTP-клиенты",
+    "en": "The web layer and HTTP clients"
+   },
+   "titleEn": "Why does a missing path id give 404, while a value of the wrong type can give 400?",
+   "titleRu": "Почему отсутствие идентификатора в пути даёт 404, а неверный тип значения может дать 400?",
+   "prevId": "7.10",
+   "nextId": "7.20",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#46-почему-отсутствие-идентификатора-в-пути-даёт-404-а-неверный-тип-значения-может-дать-400",
+   "bodyRu": "Сначала Spring MVC выбирает маршрут, затем связывает входные значения с аргументами метода. Пусть единственный маршрут к заказу — `GET /orders/{id}`, а аргументы контроллера — `@PathVariable(\"id\") long id` и `@RequestParam(name = \"verbose\", defaultValue = \"false\") boolean verbose`.\n\nУ `GET /orders` нет сегмента для этого маршрута. Если другого обработчика нет, результат — 404. Запрос `GET /orders/abc` подходит под шаблон, но строку `abc` нельзя преобразовать в `long`. При стандартной обработке это 400. Запрос `GET /orders/7` дойдёт до метода с `id = 7` и `verbose = false`. Если заказ 7 отсутствует, вернуть 404 по результату поиска должен уже сам API.\n\n`required = false` у аргумента не добавляет новый маршрут. Для списка заказов и карточки заказа обычно удобнее два отдельных метода. В MVC-тестах проверьте отсутствие маршрута, ошибку преобразования и отсутствие объекта по отдельности."
+  },
+  "7.20": {
+   "id": "7.20",
+   "chapter": 7,
+   "num": 20,
+   "pos": 40,
+   "order": 293,
+   "section": {
+    "ru": "Веб-слой и HTTP-клиенты",
+    "en": "The web layer and HTTP clients"
+   },
+   "titleEn": "Validation: Bean Validation, @Valid and @Validated",
+   "titleRu": "Валидация: Bean Validation, @Valid и @Validated",
+   "prevId": "7.46",
+   "nextId": "7.23",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#20-валидация-bean-validation-valid-и-validated",
+   "bodyRu": "Валидация входных данных в Spring строится на спецификации Jakarta Bean Validation, эталонная реализация — Hibernate Validator (приезжает со `spring-boot-starter-validation`).\n\nСтандартные констрейнты ставятся на поля DTO: `@NotNull`, `@NotBlank`, `@Size`, `@Min/@Max`, `@Email`, `@Pattern`, `@Positive`. Чтобы они сработали, аргумент контроллера помечается `@Valid`:\n\n```java\npublic record CreateUserRequest(\n        @NotBlank @Size(max = 100) String name,\n        @Email String email,\n        @Valid @NotNull AddressDto address // @Valid каскадирует проверку во вложенный объект\n) {}\n\n@PostMapping\npublic UserDto create(@Valid @RequestBody CreateUserRequest request) { ... }\n```\n\nПри ошибке бросается `MethodArgumentNotValidException`, из которого в `@RestControllerAdvice` собирают список ошибок по полям.\n\nРазница `@Valid` и `@Validated` — частый вопрос. `@Valid` — аннотация спецификации (jakarta), работает в контроллерах и каскадирует вложенные объекты. `@Validated` — спринговая: включает method-level validation (проверка параметров любых методов бинов, не только контроллеров) и поддерживает группы валидации.\n\nКастомный констрейнт — аннотация плюс `ConstraintValidator`:\n\n```java\n@Target(ElementType.FIELD)\n@Retention(RetentionPolicy.RUNTIME)\n@Constraint(validatedBy = PhoneValidator.class)\npublic @interface Phone {\n    String message() default \"Некорректный номер телефона\";\n    Class<?>[] groups() default {};\n    Class<? extends Payload>[] payload() default {};\n}\n\npublic class PhoneValidator implements ConstraintValidator<Phone, String> {\n    private static final Pattern PATTERN = Pattern.compile(\"^\\\\+7\\\\d{10}$\");\n\n    @Override\n    public boolean isValid(String value, ConstraintValidatorContext context) {\n        return value == null || PATTERN.matcher(value).matches();\n        // null пропускаем: за обязательность отвечает @NotNull\n    }\n}\n```\n\n**Группы валидации** — маркерные интерфейсы, позволяющие применять разные наборы правил для разных сценариев (например, при создании id должен быть null, при обновлении — обязателен):\n\n```java\npublic interface OnCreate {}\npublic interface OnUpdate {}\n\npublic record UserDto(\n        @Null(groups = OnCreate.class) @NotNull(groups = OnUpdate.class) Long id,\n        @NotBlank String name\n) {}\n\n@PutMapping\npublic UserDto update(@Validated(OnUpdate.class) @RequestBody UserDto dto) { ... }\n```\n\nЛовушка: если у поля указана хотя бы одна группа, без групп оно валидироваться не будет — `@Validated` без аргументов проверяет только констрейнты группы Default."
+  },
+  "7.23": {
+   "id": "7.23",
+   "chapter": 7,
+   "num": 23,
+   "pos": 41,
+   "order": 294,
+   "section": {
+    "ru": "Веб-слой и HTTP-клиенты",
+    "en": "The web layer and HTTP clients"
+   },
+   "titleEn": "HTTP clients between services: RestTemplate, WebClient and OpenFeign",
+   "titleRu": "HTTP-клиенты между сервисами: RestTemplate, WebClient и OpenFeign",
+   "prevId": "7.20",
+   "nextId": "7.24",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#23-http-клиенты-между-сервисами-resttemplate-webclient-и-openfeign",
+   "bodyRu": "Для HTTP-вызовов нужно выбрать модель исполнения и способ описания контракта. Кроме исторических RestTemplate/WebClient/OpenFeign, в Spring Framework 6.1+ есть синхронный `RestClient`, а в 6.0+ — интерфейсы HTTP Service Client с `@HttpExchange`. Синхронный код не обязан становиться реактивным ради нового клиента.\n\n**RestTemplate** — синхронный блокирующий клиент, живёт со Spring 3. Основные методы: `getForObject()` возвращает только тело, `getForEntity()` — `ResponseEntity` со статусом и заголовками (нужен, когда важен код ответа или хедеры), `exchange()` — универсальный метод для любых HTTP-методов и кастомных заголовков.\n\n```java\nUserDto user = restTemplate.getForObject(\"/users/{id}\", UserDto.class, 42);\nResponseEntity<UserDto> entity = restTemplate.getForEntity(\"/users/{id}\", UserDto.class, 42);\n```\n\nВерсионный статус: в Spring Framework 6.2 `RestTemplate` ещё не deprecated; для нового синхронного кода уже доступен `RestClient` (с 6.1). Начиная с Spring Framework 7.0 `RestTemplate` deprecated в пользу `RestClient`. Поэтому ответ зависит от major-версии, а миграция на WebClient не является обязательным условием синхронных HTTP-вызовов.\n\nКлиенту задают конечные timeout и согласованный бюджет ожидания. Пример для Java 17+ и Spring Framework 6.1+ с JDK HTTP client:\n\n```java\nvar httpClient = java.net.http.HttpClient.newBuilder()\n        .connectTimeout(Duration.ofSeconds(2))\n        .build();\nvar factory = new JdkClientHttpRequestFactory(httpClient);\nfactory.setReadTimeout(Duration.ofSeconds(5));\nRestClient client = RestClient.builder()\n        .baseUrl(\"https://users.example\")\n        .requestFactory(factory)\n        .build();\nUserDto user = client.get().uri(\"/users/{id}\", 42)\n        .retrieve().body(UserDto.class);\n```\n\nConnect timeout, ожидание соединения из пула и ожидание ответа — разные ограничения; набор настроек зависит от выбранного HTTP-движка. Код Apache HttpClient 4 нельзя без изменений переносить в Spring 6, использующий HttpComponents 5.\n\n**WebClient** — клиент из `spring-webflux`, реактивный и неблокирующий: запросы выполняются на маленьком пуле event-loop потоков, а не «поток на запрос». При этом ничто не мешает использовать его в обычном сервлетном приложении и сразу блокироваться на результате — для синхронного кода это прямая замена RestTemplate:\n\n```java\nUserDto user = webClient.get()\n        .uri(\"/users/{id}\", 42)\n        .retrieve()\n        .bodyToMono(UserDto.class)\n        .timeout(Duration.ofSeconds(5))\n        .block(); // в реактивном коде block() делать нельзя\n```\n\n`retrieve()` сам бросает исключение на 4xx/5xx, `exchangeToMono()` даёт полный контроль над ответом. Нюанс: чтобы WebClient заработал, в classpath должен быть Reactor и реактивный HTTP-клиент (Reactor Netty по умолчанию).\n\n**OpenFeign** — декларативный клиент: объявляете интерфейс, а реализацию генерирует Spring Cloud. Код выглядит как вызов локального метода, HTTP скрыт полностью:\n\n```java\n@FeignClient(name = \"user-service\", url = \"${clients.user-service.url}\")\npublic interface UserClient {\n\n    @GetMapping(\"/users/{id}\")\n    UserDto getUser(@PathVariable long id);\n}\n```\n\nПлюс интеграция с service discovery и client-side load balancing (`name = \"user-service\"` без url — Feign сам найдёт инстансы через Eureka/Kubernetes), ретраи через `Retryer`, таймауты в современных Spring Cloud OpenFeign 4.x через `spring.cloud.openfeign.client.config.<client>.connectTimeout` / `readTimeout`. Для выбора инстанса нужны соответствующая интеграция discovery и Spring Cloud LoadBalancer; одного имени в аннотации недостаточно.\n\nПро ретраи (это следующий follow-up после таймаутов): повторять можно только идемпотентные операции — GET обычно допускает повтор по семантике, но учитываются общий deadline и нагрузка; POST с созданием платежа нельзя без ключа идемпотентности, иначе снимете деньги дважды. Ретраи делают с экспоненциальной задержкой и ограничением числа попыток (Resilience4j, Spring Retry), а для защиты от умирающего соседнего сервиса добавляют circuit breaker — после серии ошибок запросы «рубятся» сразу, не дожидаясь таймаута."
+  },
+  "7.24": {
+   "id": "7.24",
+   "chapter": 7,
+   "num": 24,
+   "pos": 42,
+   "order": 295,
+   "section": {
+    "ru": "Веб-слой и HTTP-клиенты",
+    "en": "The web layer and HTTP clients"
+   },
+   "titleEn": "Filter, HandlerInterceptor and AOP: what intercepts what",
+   "titleRu": "Filter, HandlerInterceptor и AOP: что где перехватывает",
+   "prevId": "7.23",
+   "nextId": "7.25",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#24-filter-handlerinterceptor-и-aop-что-где-перехватывает",
+   "bodyRu": "Все три механизма позволяют вклиниться в обработку запроса, но работают на разных уровнях, и весь вопрос — уметь объяснить, кто где стоит.\n\n**Servlet Filter** — уровень сервлет-контейнера, до `DispatcherServlet`. Видит только «сырые» `HttpServletRequest`/`HttpServletResponse` и не знает ничего о контроллере, который обработает запрос. Зато срабатывает на всё: статика, ошибки, любые сервлеты. Типовые задачи: correlation id и MDC, логирование запроса/ответа, CORS, gzip, аутентификация (весь Spring Security — это цепочка фильтров).\n\n**HandlerInterceptor** — уровень Spring MVC, после `DispatcherServlet`. Знает, какой handler будет вызван: в `preHandle()` приходит `HandlerMethod`, из которого можно достать класс контроллера и аннотации на методе — это основное отличие от фильтра. Три метода: `preHandle()` (до контроллера, `false` обрывает обработку), `postHandle()` (после контроллера, есть доступ к модели), `afterCompletion()` (после рендера ответа, вызывается даже при исключении — подходит для замера времени). Задачи: локаль, измерения и контекст конкретного handler. Для границы безопасности предпочтителен Spring Security в filter chain: правила interceptor могут расходиться с маршрутизацией контроллеров.\n\n**AOP** — вообще не про HTTP: перехватывает вызовы методов любых бинов. Контроллер — частный случай, но чаще аспекты вешают на сервисный слой: `@Transactional`, кэш, аудит, замеры. Если сквозная логика относится к бизнес-методам, а не к веб-слою — это AOP.\n\nПорядок в цепочке на запросе:\n\n```text\nFilter (doFilter → chain.doFilter)\n  → DispatcherServlet\n    → Interceptor.preHandle\n      → AOP-советы на контроллере/сервисах → метод контроллера\n    → Interceptor.postHandle\n  → рендер ответа\n    → Interceptor.afterCompletion\n← Filter (код после chain.doFilter)\n```\n\nТо есть фильтры «самые внешние», дальше интерцепторы, внутри всего — AOP на бинах.\n\n`OncePerRequestFilter` использует атрибут запроса для контроля повторной обработки, но обещание «ровно один раз за весь жизненный цикл запроса» слишком сильное. Важны тип dispatch, регистрация фильтра и методы `shouldNotFilterAsyncDispatch()` / `shouldNotFilterErrorDispatch()`. Async и error dispatch могут происходить в других потоках; для них правила задают явно. По умолчанию фильтр пропускает последующие async/error dispatch. Проверять повторное логирование нужно с фактической конфигурацией servlet-контейнера, а не считать все `FORWARD`/`ERROR` включёнными автоматически."
+  },
+  "7.25": {
+   "id": "7.25",
+   "chapter": 7,
+   "num": 25,
+   "pos": 43,
+   "order": 296,
+   "section": {
+    "ru": "Веб-слой и HTTP-клиенты",
+    "en": "The web layer and HTTP clients"
+   },
+   "titleEn": "Jackson in Spring: configuring ObjectMapper, annotations and circular references",
+   "titleRu": "Jackson в Spring: настройка ObjectMapper, аннотации и циклические ссылки",
+   "prevId": "7.24",
+   "nextId": "7.9",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#25-jackson-в-spring-настройка-objectmapper-аннотации-и-циклические-ссылки",
+   "bodyRu": "Spring Boot сам создаёт и настраивает `ObjectMapper` через `JacksonAutoConfiguration` — именно он сериализует возвращаемые из `@RestController` объекты и парсит `@RequestBody`. Из коробки уже зарегистрирован модуль для Java 8 Time (`jsr310`), а `WRITE_DATES_AS_TIMESTAMPS` выключен, поэтому `LocalDate` уезжает как `\"2026-07-26\"`, а не как массив чисел.\n\nПростые вещи настраиваются свойствами, без кода:\n\n```yaml\nspring:\n  jackson:\n    date-format: yyyy-MM-dd HH:mm:ss\n    default-property-inclusion: non_null   # null-поля не сериализуются\n```\n\nДля кода есть два пути. Правильный — `Jackson2ObjectMapperBuilderCustomizer`: вы дополняете автоконфигурацию. Если объявить собственный `@Bean ObjectMapper`, Boot отступит от создания стандартного mapper. Это не выключает всю Jackson-автоконфигурацию, но настройки нового `ObjectMapper()` не совпадут с настроенным builder; модули и параметры придётся учитывать явно. Можно построить собственный mapper через предоставленный Boot builder. Эти примеры относятся к Boot 3.x/Jackson 2; в Boot 4 стандартный стек Jackson изменён, поэтому API настройки проверяют по версии.\n\nОсновные аннотации на полях:\n\n```java\npublic class UserDto {\n    @JsonProperty(\"user_name\")          // имя поля в JSON\n    private String name;\n\n    @JsonIgnore                          // поле не ходит в JSON ни туда, ни обратно\n    private String password;\n\n    @JsonFormat(pattern = \"dd.MM.yyyy\")  // формат конкретной даты\n    private LocalDate birthDate;\n}\n```\n\nЕщё полезны `@JsonInclude(Include.NON_NULL)` на уровне класса и `@JsonIgnoreProperties(ignoreUnknown = true)` — не падать на неизвестных полях при десериализации (спасает при эволюции контрактов между сервисами).\n\n**Циклические ссылки.** Классический сценарий — двунаправленная связь JPA: `Order` ссылается на `Customer`, `Customer` содержит список заказов. При сериализации Jackson бежит по графу бесконечно и падает со `StackOverflowError` (точнее, `JsonMappingException` о бесконечной рекурсии). Способы лечения:\n\n- `@JsonManagedReference` на «родительской» стороне + `@JsonBackReference` на «дочерней»: managed сериализуется, back — нет, цикл разорван.\n- `@JsonIdentityInfo` — сериализация по id: первая встреча объекта отдаётся целиком, повторные — только идентификатором.\n- Самое правильное решение — DTO: сущности вообще не отдавать наружу, а маппить их в отдельные классы без циклов и лишних полей. Заодно решается проблема ленивых коллекций, которые при сериализации дёргают базу за пределами транзакции.\n\n**Кастомный сериализатор** нужен, когда аннотациями формат не выразить — например, деньги как строка с двумя знаками:\n\n```java\npublic class MoneySerializer extends JsonSerializer<BigDecimal> {\n    @Override\n    public void serialize(BigDecimal value, JsonGenerator gen, SerializerProvider serializers)\n            throws IOException {\n        gen.writeString(value.setScale(2, RoundingMode.HALF_UP).toPlainString());\n    }\n}\n```\n\nПрименяется либо точечно — `@JsonSerialize(using = MoneySerializer.class)` на поле, либо глобально — регистрацией в `SimpleModule` (через тот же `Jackson2ObjectMapperBuilderCustomizer`)."
+  },
+  "7.9": {
+   "id": "7.9",
+   "chapter": 7,
+   "num": 9,
+   "pos": 44,
+   "order": 297,
+   "section": {
+    "ru": "Безопасность и аутентификация",
+    "en": "Security and authentication"
+   },
+   "titleEn": "Spring Security: architecture, authentication and JWT",
+   "titleRu": "Spring Security: Архитектура, Аутентификация и JWT",
+   "prevId": "7.25",
+   "nextId": "7.27",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#9-spring-security-архитектура-аутентификация-и-jwt",
+   "bodyRu": "**Spring Security** — фреймворк для обеспечения аутентификации, авторизации и защиты от атак (CSRF, XSS и др.).\nОн базируется на цепочке фильтров сервлетов (`SecurityFilterChain`), которые перехватывают каждый входящий запрос до его попадания в `DispatcherServlet`.\n\nКлючевые компоненты:\n\n- `SecurityContextHolder`: хранит информацию о текущем авторизованном пользователе (объект `Authentication`).\n- `AuthenticationManager`: основной интерфейс для проверки аутентификации. Делегирует работу `AuthenticationProvider`.\n- `UserDetailsService`: интерфейс для загрузки пользовательских данных (часто реализуется для чтения из БД).\n\nДля JWT API обычно используют готовую поддержку OAuth2 Resource Server (`spring-boot-starter-oauth2-resource-server`): она извлекает bearer token, декодирует и валидирует JWT, создаёт `Authentication`. Помимо подписи и срока действия проверяют нужные `issuer` и `audience` согласно модели доверия. Самописный `OncePerRequestFilter` нужен только при требованиях, которые штатная инфраструктура не покрывает; пример ниже показывает место такого фильтра, а не обязательный способ работы с JWT.\n\nНесколько моментов, которые спрашивают следом:\n\n- Разница аутентификации и авторизации: аутентификация — кто вы (проверка логина/пароля или токена), авторизация — что вам можно (роли и права).\n- Пароли хранятся через `PasswordEncoder`, стандарт — `BCryptPasswordEncoder` (адаптивный хеш с солью). Plain-text в БД — провал на любом собеседовании.\n- Авторизация на уровне методов включается `@EnableMethodSecurity`, дальше `@PreAuthorize(\"hasRole('ADMIN')\")` или SpEL с параметрами метода (`@PostAuthorize`, `@PreFilter`). Работает через прокси — применима к любым бинам, не только контроллерам.\n\n```java\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;\nimport org.springframework.security.web.SecurityFilterChain;\nimport org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;\n\n@Configuration\n@EnableWebSecurity\npublic class SecurityConfig {\n\n    private final JwtAuthenticationFilter jwtAuthFilter;\n\n    public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter) {\n        this.jwtAuthFilter = jwtAuthFilter;\n    }\n\n    @Bean\n    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {\n        http\n            .csrf(csrf -> csrf.disable()) // Допустимо для API с bearer token в Authorization, без cookie-аутентификации\n            .authorizeHttpRequests(auth -> auth\n                .requestMatchers(\"/api/auth/**\").permitAll()\n                .anyRequest().authenticated()\n            )\n            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);\n        return http.build();\n    }\n}\n```\n\nДля JWT-API сессию принято делать stateless — `sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))`, это запрещает Spring Security использовать HTTP-сессию для получения SecurityContext. Сам факт наличия JWT не определяет session policy всего приложения: возможны несколько цепочек для разных маршрутов. Отключение CSRF оправдано именно потому, что токен передаётся заголовком, а не cookie: CSRF-атака эксплуатирует автоматическую отправку cookie браузером."
+  },
+  "7.27": {
+   "id": "7.27",
+   "chapter": 7,
+   "num": 27,
+   "pos": 45,
+   "order": 298,
+   "section": {
+    "ru": "Безопасность и аутентификация",
+    "en": "Security and authentication"
+   },
+   "titleEn": "Session-based vs token-based (JWT) authentication, OAuth2 and OIDC",
+   "titleRu": "Session-based и token-based (JWT) аутентификация, OAuth2 и OIDC",
+   "prevId": "7.9",
+   "nextId": "7.28",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#27-session-based-и-token-based-jwt-аутентификация-oauth2-и-oidc",
+   "bodyRu": "Разница между подходами — в одном вопросе: хранит ли сервер состояние о залогиненном пользователе.\n\n**Session-based.** После логина сервер создаёт сессию, отдаёт её id в cookie, а данные хранит у себя (в памяти или Redis). На каждом запросе браузер присылает cookie, сервер идёт в хранилище. Это stateful-подход. Плюсы: мгновенная инвалидация — удалил сессию, пользователь разлогинен; в cookie ходит только бессмысленный id. Минусы: горизонтальное масштабирование требует либо sticky sessions на балансировщике, либо общего хранилища сессий (Spring Session + Redis — стандартное решение).\n\n**Token-based (JWT).** Сервер при логине выдаёт подписанный токен, внутри которого уже есть всё нужное: `header.payload.signature` — кто пользователь, роли, срок жизни (`exp`). На запросах сервер только проверяет подпись своим ключом и ничего не хранит — stateless. Плюсы: идеальное масштабирование и естественный fit для микросервисов — любой сервис валидирует токен сам, без похода в общее хранилище. Минусы, которые обязательно надо назвать:\n\n- при чисто локальной проверке JWT без серверного состояния токен нельзя индивидуально отозвать до истечения `exp` — пользователь «разлогинен», а токен ещё 15 минут валиден. Варианты: короткий TTL, проверка denylist/версии сессии или другой серверный механизм; это меняет стоимость проверки и модель состояния;\n- payload — это base64, а не шифрование: содержимое читается кем угодно, секретов туда не кладут;\n- токен тяжелее session id и ходит в каждом запросе.\n\nОтсюда схема с **refresh token**: access token живёт 5–15 минут, refresh — неделями, хранится на сервере и потому отзываем. Access протух — клиент молча обменивает refresh на новую пару, не трогая пользователя паролем.\n\n**Где хранить токен на клиенте** — классический follow-up. `localStorage` удобен, но любой XSS (внедрённый скрипт) читает его и угоняет токен. `httpOnly` cookie из JavaScript недоступна, но тогда запросы снова «браузерные» — нужна защита от CSRF. Компромисс на практике: access token в памяти SPA + refresh в httpOnly cookie с `SameSite`.\n\n**OAuth2 и OpenID Connect.** OAuth2 — протокол делегированной авторизации: приложение получает ограниченный доступ к ресурсам пользователя без его пароля. Роли: Resource Owner (пользователь), Client (наше приложение), Authorization Server (выдаёт токены — например, Keycloak), Resource Server (API, которое проверяет токены). Основные flow:\n\n- **Authorization Code** (с PKCE для SPA и мобильных) — для случаев «в приложение входит человек»: пользователь логинится на стороне authorization server'а, браузер возвращается с кодом, бэкенд меняет код на токены по защищённому каналу. Сам код в браузере бесполезен без секрета/verifier'а — поэтому перехват редиректа не страшен.\n- **Client Credentials** — межсервисное общение (machine-to-machine): пользователя нет, сервис аутентифицируется своими client id/secret и получает токен от своего имени.\n\nOIDC — тонкий слой поверх OAuth2: добавляет `id_token` (JWT с данными о пользователе) и стандартный эндпоинт `/userinfo`. OAuth2 отвечает на вопрос «что можно», OIDC — «кто ты». Keycloak — готовый authorization server с поддержкой обоих, в Spring всё сводится к `spring-boot-starter-oauth2-resource-server` и свойству `spring.security.oauth2.resourceserver.jwt.issuer-uri`: приложение получает метаданные/JWK и валидирует JWT по настройке. По умолчанию scopes преобразуются в authorities с префиксом `SCOPE_`; роли из нестандартных claims Keycloak могут требовать собственного converter. Проверку audience тоже настраивают под конкретный API."
+  },
+  "7.28": {
+   "id": "7.28",
+   "chapter": 7,
+   "num": 28,
+   "pos": 46,
+   "order": 299,
+   "section": {
+    "ru": "Безопасность и аутентификация",
+    "en": "Security and authentication"
+   },
+   "titleEn": "Storing passwords and security basics: BCrypt and the OWASP Top 10",
+   "titleRu": "Хранение паролей и основы безопасности: BCrypt и OWASP Top-10",
+   "prevId": "7.27",
+   "nextId": "7.21",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#28-хранение-паролей-и-основы-безопасности-bcrypt-и-owasp-top-10",
+   "bodyRu": "Пароли хешируют, а не шифруют. Обратимое шифрование не подходит по двум причинам: где-то лежит ключ, и его утечка расшифровывает все пароли разом; плюс администратор системы вообще не должен иметь технической возможности узнать пароль пользователя. Хеш необратим — при логине хешируют введённый пароль и сравнивают хеши.\n\nПодходят медленные адаптивные функции: **BCrypt** (стандарт в Spring Security, работ-фактор настраивается, соль встроена в сам хеш) и **Argon2** (современнее, memory-hard — затрудняет перебор на GPU и ASIC). Не подходят MD5, SHA-1 и даже одиночный SHA-256: они слишком быстрые, на GPU перебираются миллиардами в секунду, плюс на общие пароли давно есть rainbow tables. **Соль** — случайная строка, добавляемая к паролю перед хешированием: убивает rainbow tables и заставляет перебирать каждый пароль каждого пользователя отдельно, даже если пароли совпадают. Соль не секретна и хранится рядом с хешем (BCrypt кладёт её прямо в результирующую строку).\n\nВ Spring Security пароль проходит через `PasswordEncoder`:\n\n```java\n@Bean\nPasswordEncoder passwordEncoder() {\n    return new BCryptPasswordEncoder(); // или PasswordEncoderFactories.createDelegatingPasswordEncoder()\n}\n```\n\n`DelegatingPasswordEncoder` хранит хеш с префиксом `{bcrypt}...` — это позволяет мигрировать алгоритмы: старые хеши проверяются старым энкодером, новые пишутся новым.\n\nДальше — бегло по OWASP Top-10, что обычно и просят:\n\n**SQL-инъекции.** Причина — конкатенация пользовательского ввода в запрос. Лечение — параметризованные запросы: `PreparedStatement` в JDBC, named parameters в JPQL (`@Query(\"select u from User u where u.email = :email\")`). Два слепых пятна: native queries, где разработчик снова склеивает строки, и `ORDER BY` — направление и поле сортировки параметром не подставить, только whitelist допустимых значений.\n\n**XSS (межсайтовый скриптинг).** Пользовательский ввод попадает в HTML и исполняется как скрипт — угон сессий и токенов (см. вопрос 27). Лечение — экранирование вывода: Thymeleaf экранирует по умолчанию, а вот `th:utext` отдаёт HTML как есть — частая дыра. Плюс CSP-заголовки как вторая линия обороны.\n\n**CSRF (межсайтовая подделка запроса).** Атака на доверие браузера к cookie: злонамеренная страница отправляет форму на ваш сайт, браузер сам прикрепляет сессионную cookie — и запрос выполняется от имени залогиненного пользователя. Spring Security включает защиту по умолчанию: для изменяющих запросов требуется CSRF-токен (скрытое поле формы или заголовок), который внешний сайт прочитать не может. Когда CSRF законно отключают (`csrf.disable()`): для stateless REST API, где аутентификация идёт через заголовок `Authorization: Bearer ...` — браузер не прикрепляет такой заголовок самостоятельно, значит атаковать нечем. А вот при session-based аутентификации через cookie отключать нельзя — это как раз уязвимый случай (частично помогает `SameSite=Lax/Strict` на cookie).\n\nИз того же списка на собеседовании могут спросить: не логировать пароли, токены и персональные данные; не отдавать stack trace наружу (глобальный `@ControllerAdvice` вместо дефолтной страницы ошибки); security-заголовки из коробки в Spring Security; и общий принцип наименьших привилегий — у приложения минимальные права на базу, у пользователя — на данные."
+  },
+  "7.21": {
+   "id": "7.21",
+   "chapter": 7,
+   "num": 21,
+   "pos": 47,
+   "order": 300,
+   "section": {
+    "ru": "Эксплуатация и наблюдаемость",
+    "en": "Operations and observability"
+   },
+   "titleEn": "Spring Boot Actuator: health, info, metrics and Prometheus",
+   "titleRu": "Spring Boot Actuator: health, info, metrics и интеграция с Prometheus",
+   "prevId": "7.28",
+   "nextId": "7.22",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#21-spring-boot-actuator-health-info-metrics-и-интеграция-с-prometheus",
+   "bodyRu": "Actuator — стартер, добавляющий production-эндпоинты для наблюдения за приложением: `/actuator/health`, `/actuator/info`, `/actuator/metrics`, `/actuator/env`, `/actuator/heapdump` и другие.\n\nИз коробки через HTTP открыт только `/health` (и то в сокращённом виде). Остальное включается явно:\n\n```yaml\nmanagement:\n  endpoints:\n    web:\n      exposure:\n        include: health,info,metrics,prometheus\n  endpoint:\n    health:\n      show-details: when-authorized\n```\n\n`/health` агрегирует health-индикаторы: база, диск, Redis, Kafka. Свой индикатор добавляется бином:\n\n```java\n@Component\npublic class PaymentGatewayHealthIndicator implements HealthIndicator {\n    @Override\n    public Health health() {\n        if (gateway.ping()) return Health.up().build();\n        return Health.down().withDetail(\"reason\", \"gateway unreachable\").build();\n    }\n}\n```\n\nВ Kubernetes health-группы `liveness` и `readiness` (`/actuator/health/liveness`, `/actuator/health/readiness`) маппятся на пробы напрямую — liveness отражает жизнеспособность приложения, readiness — готовность принимать трафик. Внешние зависимости вроде БД не стоит включать в liveness: общий сбой базы вызовет бессмысленные рестарты. Boot не включает все внешние проверки в readiness автоматически; состав группы выбирают осознанно, чтобы общий отказ зависимости не вывел из балансировки все экземпляры.\n\n**Metrics и Prometheus.** Метрики собираются через Micrometer: счётчики, таймеры, gauge на пулы потоков, JVM, HTTP-запросы. Для Prometheus добавляется зависимость `micrometer-registry-prometheus`, появляется эндпоинт `/actuator/prometheus`, который Prometheus скрейпит по расписанию. Своя метрика — через `MeterRegistry`:\n\n```java\nCounter counter = Counter.builder(\"orders.created\")\n        .tag(\"channel\", \"web\")\n        .register(meterRegistry);\ncounter.increment();\n```\n\n**Защита эндпоинтов** — обязательная часть вопроса на собеседовании. `/env` светит все свойства (включая замаскированные, но всё же), `/heapdump` отдаёт дамп памяти с паролями в открытом виде, `/shutdown` (если включить) гасит приложение. Минимум мер:\n\n- не открывать лишнее через `exposure.include`;\n- вынести actuator на отдельный порт, недоступный снаружи: `management.server.port=9091` (+ firewall / network policy);\n- закрыть Spring Security'ем (`requestMatchers(\"/actuator/**\").hasRole(\"ADMIN\")`);\n- включать shutdown только при обоснованном сценарии и строго ограниченном доступе; по умолчанию оставлять отключённым."
+  },
+  "7.22": {
+   "id": "7.22",
+   "chapter": 7,
+   "num": 22,
+   "pos": 48,
+   "order": 301,
+   "section": {
+    "ru": "Эксплуатация и наблюдаемость",
+    "en": "Operations and observability"
+   },
+   "titleEn": "Logging: SLF4J, Logback and MDC",
+   "titleRu": "Логирование: SLF4J, Logback и MDC",
+   "prevId": "7.21",
+   "nextId": null,
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/spring-framework.md#22-логирование-slf4j-logback-и-mdc",
+   "bodyRu": "Стандартная связка в Spring Boot: фасад **SLF4J** + реализация **Logback** (приезжает с любым `spring-boot-starter`). Код пишется против SLF4J, реализацию можно заменить (Log4j2, JUL) без правок кода.\n\nУровни по возрастанию серьёзности: `TRACE < DEBUG < INFO < WARN < ERROR`. Установленный уровень отсекает всё ниже. Управляются из конфигурации без пересборки:\n\n```yaml\nlogging:\n  level:\n    root: info\n    com.example.payment: debug\n    org.springframework.web: warn\n  pattern:\n    console: \"%d{yyyy-MM-dd HH:mm:ss} %-5level [%thread] [%X{correlationId}] %logger{36} - %msg%n\"\n```\n\nДля сложных сценариев ( rolling-файлы, отдельные аппендеры, разные конфиги по профилям) используется `logback-spring.xml` — именно `-spring` версия, потому что она понимает тег `<springProfile>` и `${}` из Environment.\n\n**MDC (Mapped Diagnostic Context)** — ThreadLocal-карта, содержимое которой Logback подставляет в каждую строку лога через `%X{...}`. Это основной способ сквозной трассировки: кладёте correlation id в начале запроса — и все логи запроса (включая вложенные вызовы сервисов в том же потоке) помечены им.\n\n```java\n@Component\npublic class CorrelationIdFilter extends OncePerRequestFilter {\n\n    @Override\n    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,\n                                    FilterChain chain) throws ServletException, IOException {\n        String correlationId = Optional.ofNullable(request.getHeader(\"X-Correlation-Id\"))\n                .orElse(UUID.randomUUID().toString());\n        MDC.put(\"correlationId\", correlationId);\n        response.setHeader(\"X-Correlation-Id\", correlationId);\n        try {\n            chain.doFilter(request, response);\n        } finally {\n            MDC.clear(); // обязательно: поток вернётся в пул Tomcat с чужим id\n        }\n    }\n}\n```\n\nДве практические оговорки. Первая: `MDC.clear()` в `finally` обязателен — потоки в пуле переиспользуются, и без очистки следующий запрос залогируется с чужим id. Вторая: MDC живёт в потоке, поэтому при `@Async` или реактивных цепочках контекст теряется — для `@Async` пробрасывают через `TaskDecorator`, в WebFlux используют Reactor Context. На границе сервисов id передаётся заголовком, и следующий сервис кладёт его в свой MDC — так цепочка логов собирается по одному идентификатору во всех системах."
+  }
+ }
+}

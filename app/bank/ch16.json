@@ -1,0 +1,261 @@
+{
+ "chapter": 16,
+ "file": "review/concurrency-and-data.md",
+ "questions": {
+  "16.1": {
+   "id": "16.1",
+   "chapter": 16,
+   "num": 1,
+   "pos": 1,
+   "order": 515,
+   "section": {
+    "ru": "Владение ресурсами и выполнение задач",
+    "en": "Resource ownership and task execution"
+   },
+   "titleEn": "How do you hand reading a file over to a worker thread?",
+   "titleRu": "Как передать чтение файла рабочему потоку?",
+   "prevId": null,
+   "nextId": "16.2",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#1-как-передать-чтение-файла-рабочему-потоку",
+   "bodyRu": "Требование: вернуть `Future<Long>` с числом непустых строк. Метод владеет открываемым файлом, executor принадлежит приложению. После возвращения метода чтение может ещё не начаться. При любом исходе начатого чтения файл нужно закрыть.\n\nПлохой код:\n\n```java\nFuture<Long> count(Path path, ExecutorService executor) throws IOException {\n    try (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) {\n        return executor.submit(() -> lines.filter(s -> !s.isBlank()).count());\n    }\n}\n```\n\nПроверьте три исхода: чтение началось сразу, задача ждёт в очереди, исполнитель отказал в приёме. Когда в каждом случае можно закрыть файл?\n\n:::details Разбор\n`Files.lines` возвращает ленивый поток. `submit` передаёт вычисление исполнителю, но не обещает закончить его до выхода из метода. Блок `try` закрывает поток сразу после постановки задания; worker затем использует уже закрытый источник. Удачный запуск при свободном worker не доказывает корректность: закрытие может пересечься с обходом. Здесь try-with-resources присутствует, однако охватывает неверный срок жизни ресурса. Блокировать вызывающий поток через `get()` ради сохранения этого блока нельзя без изменения асинхронного контракта.\n\nВладелец файла должен совпадать с задачей, которая его читает. Перенесём открытие и закрытие внутрь `Callable`:\n\n```java\nstatic Future<Long> count(Path path, ExecutorService executor) {\n    return executor.submit(() -> {\n        try (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) {\n            return lines.filter(s -> !s.isBlank()).count();\n        }\n    });\n}\n```\n\nОтклонённая или отменённая до запуска задача вообще не откроет файл. Ошибка открытия или чтения попадёт в результат Future как причина `ExecutionException`; ресурс, успевший открыться, закроется и при исключении. Исполнитель здесь заимствован: метод не вызывает его `shutdown`. Отмена запущенного чтения не гарантирует немедленного окончания файлового I/O; для требования о жёстком deadline нужен отдельный протокол и подходящий источник.\n\nДля проверки займите единственный worker задачей, ожидающей latch, вызовите `count`, затем освободите worker. Исправление должно вернуть верное количество. Отдельно проверьте отсутствующий файл, пустой файл и отмену задания в очереди. В тесте executor закрывает создавший его код. Компромисс переноса открытия: между вызовом метода и началом работы файл может измениться. Если нужен снимок именно на момент вызова, надо явно копировать содержимое или использовать другой контракт; удержание открытого дескриптора само по себе также не гарантирует неизменности файла.\n\n\n:::"
+  },
+  "16.2": {
+   "id": "16.2",
+   "chapter": 16,
+   "num": 2,
+   "pos": 2,
+   "order": 516,
+   "section": {
+    "ru": "Владение ресурсами и выполнение задач",
+    "en": "Resource ownership and task execution"
+   },
+   "titleEn": "What does a client of a busy pool get when it submits a job?",
+   "titleRu": "Что получит клиент занятого пула при отправке задания?",
+   "prevId": "16.1",
+   "nextId": "16.3",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#2-что-получит-клиент-занятого-пула-при-отправке-задания",
+   "bodyRu": "Требование: очередь содержит максимум одно ожидающее задание, worker один. Каждый вызов `submit` либо возвращает Future реально принятой задачи, либо сразу сообщает об отказе. Молчаливые потери запрещены. Владелец пула выполняет штатный `shutdown` и дожидается принятых задач.\n\nПлохой код:\n\n```java\nThreadPoolExecutor pool = new ThreadPoolExecutor(\n        1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1),\n        new ThreadPoolExecutor.DiscardPolicy());\nFuture<String> result = pool.submit(() -> \"saved\");\nreturn result.get();\n```\n\nОдин worker занят, ещё одна задача в очереди. Как вызывающий код узнает исход третьей отправки?\n\n:::details Разбор\nПри насыщении `DiscardPolicy` молча выбрасывает переданный `Runnable`. В случае обычного `ThreadPoolExecutor.submit` этим объектом служит Future-задача. Обработчик не запускает её и не переводит в cancelled или failed. Вызвавший код получает Future, который остаётся незавершённым; `get()` без ограничения времени способен ждать бесконечно. Это не медленная задача: её вообще нет в очереди. Метрика успешных ответов `submit` при этом создаёт ложное впечатление нормального приёма.\n\nКонтракт требует наблюдаемого отказа, поэтому достаточно стандартной политики с исключением:\n\n```java\nstatic ThreadPoolExecutor newPool() {\n    return new ThreadPoolExecutor(\n            1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1),\n            new ThreadPoolExecutor.AbortPolicy());\n}\n\nstatic Future<String> submitSave(ExecutorService pool, Callable<String> save) {\n    // RejectedExecutionException означает: задание не принято.\n    return pool.submit(save);\n}\n```\n\n`RejectedExecutionException` нужно преобразовать в понятный отказ на границе сервиса; возвращать вместо него «успех» запрещено. У принятой задачи всё ещё возможны ошибка или длительное выполнение, которые отражаются её Future. Заявленный инвариант касается приёма, а не гарантированной доставки после падения процесса. Если требуется переживать рестарт, необходим долговечный журнал либо брокер с отдельным подтверждением.\n\nПроверка должна воспроизводить насыщение без случайных задержек: первая задача занимает worker и сигнализирует latch, вторая заполняет очередь, третья обязана синхронно выбросить исключение. После освобождения первой обе принятые задачи должны закончиться. После `shutdown` новое задание также должно явно отклоняться. Владелец завершает пул через `shutdown` и ограниченное `awaitTermination`; при аварийном `shutdownNow` судьбу возвращённых невыполненных Future-задач нужно обработать отдельно, например отменить их.\n\nКомпромисс — вместо скрытой потери клиент увидит перегрузку. Повтор допустим только по оговорённой политике и при безопасной повторяемости операции. Бесконечный retry из обработчика отказа превратит ограниченную очередь в скрытое ожидание на вызывающих потоках.\n\n:::"
+  },
+  "16.3": {
+   "id": "16.3",
+   "chapter": 16,
+   "num": 3,
+   "pos": 3,
+   "order": 517,
+   "section": {
+    "ru": "Владение ресурсами и выполнение задач",
+    "en": "Resource ownership and task execution"
+   },
+   "titleEn": "How many partner requests can still run after cancellation?",
+   "titleRu": "Сколько запросов к партнёру может выполняться после отмены?",
+   "prevId": "16.2",
+   "nextId": "16.4",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#3-сколько-запросов-к-партнёру-может-выполняться-после-отмены",
+   "bodyRu": "Требование: одновременно выполняются максимум два синхронных вызова `partner.call()`. Вызов может временно игнорировать interrupt, но eventually возвращается. Отмена Future не должна разрешать третий вызов, пока один из первых двух физически не закончился. Executor общий.\n\nПлохой код:\n\n```java\npermits.acquire();\nFutureTask<String> task = new FutureTask<>(partner::call) {\n    @Override protected void done() { permits.release(); }\n};\nexecutor.execute(task);\nreturn task;\n```\n\nПроследите за двумя запущенными вызовами, отменой одного из них и отправкой третьей задачи. В каждый момент посчитайте активные вызовы.\n\n:::details Разбор\n`FutureTask.done()` вызывается после перехода Future в завершённое состояние, включая отмену. `cancel(true)` может завершить Future и вызвать `done`, пока `partner.call()` ещё исполняется: interrupt — запрос, а не принудительное уничтожение Java-стека. Если в этот момент вернуть permit, следующий worker войдёт к партнёру, и физически активных вызовов станет три. Отдельный дефект: permit взят до `execute`; при `RejectedExecutionException` задача не запустится, а разрешение останется потерянным.\n\nОграничитель должен защищать реальный участок работы. Захватываем permit внутри задачи и освобождаем только после выхода из синхронного вызова:\n\n```java\nstatic <T> Future<T> submitLimited(\n        ExecutorService executor, Semaphore permits, Callable<T> operation) {\n    return executor.submit(() -> {\n        permits.acquire();\n        try {\n            if (Thread.currentThread().isInterrupted()) {\n                throw new InterruptedException(\"cancelled before operation\");\n            }\n            return operation.call();\n        } finally {\n            permits.release();\n        }\n    });\n}\n// Все вызовы используют один Semaphore(2).\n```\n\nЕсли `acquire` прервётся, управление не войдёт в `try`, поэтому лишнего `release` не будет. Отмена до запуска ничего не захватывает. Отмена во время операции оставляет permit занятым до её реального возврата или исключения. Даже гонка отмены сразу после проверки interrupt не нарушает ограничение конкуренции: операция может стартовать, но разрешение удерживается. Для асинхронного клиента, возвращающего результат до окончания сетевой операции, такой scope недостаточен: permit надо связывать с её фактическим завершением.\n\nПроверьте это управляемой заглушкой: два вызова вошли и ждут latch, игнорируя interrupt. Отмените их Future и отправьте третий; до освобождения latch заглушка не должна зарегистрировать третий вход. Затем проверьте отмену ожидающего permit и отказ executor: после окончания работы доступны ровно два разрешения.\n\nКомпромисс — потоки могут ожидать semaphore, поэтому очередь executor и общее число ожидающих заданий тоже ограничивают. Этот код гарантирует предел активных вызовов, но не ограничивает backlog и не делает зависший партнёрский вызов отменяемым.\n\n:::"
+  },
+  "16.4": {
+   "id": "16.4",
+   "chapter": 16,
+   "num": 4,
+   "pos": 4,
+   "order": 518,
+   "section": {
+    "ru": "Владение ресурсами и выполнение задач",
+    "en": "Resource ownership and task execution"
+   },
+   "titleEn": "How will the pool behave with a hundred concurrent requests?",
+   "titleRu": "Как поведёт себя пул при ста одновременных запросах?",
+   "prevId": "16.3",
+   "nextId": "16.5",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#4-как-поведёт-себя-пул-при-ста-одновременных-запросах",
+   "bodyRu": "Требование: партнёр разрешает максимум четыре одновременных синхронных запроса от этой JVM. Все запросы к нему идут через один выделенный пул; очередь — максимум 16. При насыщении допустим быстрый отказ, выполнение на HTTP-потоке запрещено.\n\nПлохой код:\n\n```java\nExecutorService pool = new ThreadPoolExecutor(\n        4, 4, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16),\n        new ThreadPoolExecutor.CallerRunsPolicy());\n// Вызывают одновременно 100 HTTP-потоков:\nreturn pool.submit(partner::call);\n```\n\nНазовите потоки, на которых будут сделаны запросы при полностью занятом пуле. Как проверить численное ограничение?\n\n:::details Разбор\nПосле заполнения очереди `CallerRunsPolicy` исполняет отклонённую задачу прямо в потоке, который вызвал `execute` внутри `submit`. Четыре worker продолжают работать, а дополнительные HTTP-потоки одновременно входят к партнёру. `maximumPoolSize` ограничивает только потоки самого executor. Если caller-потоков много, реальная конкуренция существенно превысит четыре. Backpressure отдельному producer не равен глобальному ограничению допуска: несколько producer одновременно создают дополнительные исполнители.\n\nВ данных условиях лучше принять явный отказ и сохранить единый путь исполнения:\n\n```java\nstatic ThreadPoolExecutor partnerPool() {\n    return new ThreadPoolExecutor(\n            4, 4, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16),\n            new ThreadPoolExecutor.AbortPolicy());\n}\n\nstatic <T> Future<T> callPartner(\n        ExecutorService dedicatedPool, Callable<T> synchronousCall) {\n    return dedicatedPool.submit(synchronousCall);\n}\n```\n\nИсправление действительно обеспечивает максимум четыре активных тела задачи только при условии, что этот пул один на JVM и каждый синхронный вызов остаётся внутри своего worker до завершения. Создание такого пула на запрос нарушит ограничение. Запуск клиентом фонового HTTP-вызова с немедленным возвратом тоже разрушит соответствие «занятый worker = активный запрос»: тогда нужен отдельный semaphore на завершение операции. Если один общий лимит действует на несколько JVM, локального пула недостаточно.\n\nПроверка: четыре заглушки занимают worker и ждут latch, следующие 16 заданий успешно ставятся в очередь, ещё одно отклоняется без входа в заглушку. Запускайте отправителей параллельно и измеряйте максимум активных вызовов атомарным счётчиком в самой заглушке. После освобождения проверьте результаты всех принятых задач и штатно завершите принадлежащий тесту пул.\n\nЦена — отказ части запросов и задержка стоящих в очереди. Ёмкость 16 имеет смысл только если ожидаемое время очереди укладывается в deadline; максимальную длину выбирают по latency-бюджету, а не ради красивого числа.\n\n:::"
+  },
+  "16.5": {
+   "id": "16.5",
+   "chapter": 16,
+   "num": 5,
+   "pos": 5,
+   "order": 519,
+   "section": {
+    "ru": "Гонки при публикации и кэшировании",
+    "en": "Races in publishing and caching"
+   },
+   "titleEn": "Which route configuration will a request see during an update?",
+   "titleRu": "Какую конфигурацию маршрута увидит запрос во время обновления?",
+   "prevId": "16.4",
+   "nextId": "16.6",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#5-какую-конфигурацию-маршрута-увидит-запрос-во-время-обновления",
+   "bodyRu": "Требование: один updater публикует конфигурацию маршрутизации. Для каждого запроса endpoint и token должны принадлежать одной версии. Других writers нет, строки неизменяемые. Нельзя держать lock во время HTTP-вызова.\n\nПлохой код:\n\n```java\nvolatile URI endpoint = URI.create(\"https://old.example\");\nvolatile String token = \"old-token\";\n\nvoid reload(URI newEndpoint, String newToken) {\n    endpoint = newEndpoint;\n    token = newToken;\n}\nvoid send() { http.post(endpoint, token); }\n```\n\nПокажите, какие пары endpoint и token допустимы, если запрос совпал с публикацией новой версии.\n\n:::details Разбор\nВидимость каждого volatile-поля здесь обеспечена, но требование относится к паре. Updater может записать новый endpoint, после чего request прочитает его и ещё старый token. Возможен и другой порядок пересечения двух чтений с reload. Результат — неверная авторизация или отправка секрета другому endpoint. Утверждение «все поля volatile, значит гонок нет» смешивает гарантии отдельных обращений с атомарностью составного состояния.\n\nНужно публиковать одну неизменяемую версию целиком и один раз читать её в локальную переменную:\n\n```java\nrecord Route(URI endpoint, String token) {\n    Route {\n        Objects.requireNonNull(endpoint);\n        Objects.requireNonNull(token);\n    }\n}\nfinal class Routes {\n    private volatile Route current;\n    Routes(Route initial) { current = Objects.requireNonNull(initial); }\n\n    void reload(URI endpoint, String token) {\n        current = new Route(endpoint, token);\n    }\n    Route snapshot() { return current; }\n}\n\n// На один запрос берётся ровно один снимок:\nRoute route = routes.snapshot();\nhttp.post(route.endpoint(), route.token());\n```\n\nСоздание `Route` завершается до volatile-публикации ссылки. URI и String неизменяемые, поэтому снимок остаётся согласованным после reload; lock вокруг медленного вызова не нужен. Важно действительно сохранить одну ссылку: `http.post(routes.snapshot().endpoint(), routes.snapshot().token())` опять допускает смешение версий. Если Route содержит изменяемый список или credential-буфер, record сам по себе их не замораживает; потребуется копирование и правила уничтожения секретов.\n\nПроверьте последовательность с барьером между записями плохой версии: она должна показать смешанную пару. Для исправления многократно публикуйте пары с одним номером версии в обоих компонентах, а readers проверяют совпадение номера одного снимка. Такой стресс полезен, но доказательство гарантии даёт публикация единственного неизменяемого объекта, а не отсутствие падений в тысяче запусков.\n\nКомпромисс: уже начатый запрос продолжит использовать старую, но внутренне согласованную конфигурацию. Немедленное прекращение использования отозванного token — отдельное требование с другой координацией. Несколько writers с частичными изменениями также потребуют CAS или сериализации, иначе полная замена может потерять чужое изменение.\n\n:::"
+  },
+  "16.6": {
+   "id": "16.6",
+   "chapter": 16,
+   "num": 6,
+   "pos": 6,
+   "order": 520,
+   "section": {
+    "ru": "Гонки при публикации и кэшировании",
+    "en": "Races in publishing and caching"
+   },
+   "titleEn": "What value will the cache return after the entry is updated?",
+   "titleRu": "Какое значение вернёт кэш после обновления записи?",
+   "prevId": "16.5",
+   "nextId": "16.7",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#6-какое-значение-вернёт-кэш-после-обновления-записи",
+   "bodyRu": "Требование: одна JVM кэширует один неизменяемый `String`. Все изменения хранилища проходят через этот объект. После успешного `update(\"new\")` новые вызовы `get()` не должны получать старое значение. Store синхронный, read после успешного write видит запись; отсутствующих значений нет, при исключении write ничего не меняет.\n\nПлохой код:\n\n```java\nvolatile String cached;\nString get() {\n    String value = cached;\n    if (value != null) return value;\n    value = store.read();\n    cached = value;\n    return value;\n}\nvoid update(String value) {\n    store.write(value);\n    cached = null;\n}\n```\n\nРазберите расписание с двумя чтениями и одной записью. Что гарантировано читателю, который начал работу после завершения обновления?\n\n:::details Разбор\nПусть reader увидел пустой кэш и прочитал из store `old`, затем остановился перед присваиванием. Writer записал `new`, сбросил кэш и успешно вернулся. Reader продолжил и положил `old` обратно. Все последующие cache hit возвращают устаревшее значение, хотя операция обновления уже завершена. Volatile обеспечивает видимость этих присваиваний, а атомарный `remove` у ConcurrentHashMap дал бы тот же сценарий: проблема в общей последовательности load и update.\n\nДля одного значения самый простой корректный вариант — сериализовать загрузку и изменение одним монитором и сразу публиковать подтверждённую запись:\n\n```java\ninterface Store {\n    String read();\n    void write(String value);\n}\nfinal class SingleValueCache {\n    private final Store store;\n    private String cached;\n\n    SingleValueCache(Store store) { this.store = store; }\n\n    synchronized String get() {\n        if (cached == null) cached = Objects.requireNonNull(store.read());\n        return cached;\n    }\n    synchronized void update(String value) {\n        Objects.requireNonNull(value);\n        store.write(value);\n        cached = value; // Только после подтверждённой записи.\n    }\n}\n```\n\nЗагрузка больше не может завершить публикацию после конкурентного update: writer либо ждёт её завершения, либо выполняется первым, и get видит новую запись. Если write бросил исключение без изменения store, старый кэш остаётся допустимым. Предположения о синхронном store и единственном пути записи существенны. При внешних writers, реплике с lag или неопределённом исходе write эта реализация не обеспечивает заявленную свежесть; понадобятся версии, единый источник чтения и отдельная обработка неизвестного результата.\n\nПроверяйте управляемым store: остановите read после получения `old`, запустите update и убедитесь, что он ждёт; затем отпустите read, дождитесь успешного update и вызовите get повторно. Старый код в таком расписании возвращает old, исправленный — new. Добавьте проверку исключения write и отсутствия повторного read на cache hit.\n\nКомпромисс — даже cache hit ждёт монитор, а медленный store блокирует других callers. Для заданного одного ключа это понятная цена простоты. На большом кэше используют координацию по ключу или проверку поколения загрузки перед публикацией, отдельно решая очистку служебных ключей. «Удалять кэш ещё раз через секунду» не доказывает инвариант и зависит от расписания.\n\n:::"
+  },
+  "16.7": {
+   "id": "16.7",
+   "chapter": 16,
+   "num": 7,
+   "pos": 7,
+   "order": 521,
+   "section": {
+    "ru": "Гонки при публикации и кэшировании",
+    "en": "Races in publishing and caching"
+   },
+   "titleEn": "How do you return a snapshot of one client's events?",
+   "titleRu": "Как вернуть снимок событий одного клиента?",
+   "prevId": "16.6",
+   "nextId": "16.8",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#7-как-вернуть-снимок-событий-одного-клиента",
+   "bodyRu": "Требование: конкурентные writers добавляют строковые события по tenant. Ни одно успешно добавленное событие не теряется; `snapshot(tenant)` возвращает неизменяемый снимок конкретного момента, который не меняется после возврата. Tenant из ограниченного набора, в каждом максимум 1000 событий.\n\nПлохой код:\n\n```java\nConcurrentHashMap<String, List<String>> events = new ConcurrentHashMap<>();\nvoid add(String tenant, String event) {\n    events.computeIfAbsent(tenant, key -> new ArrayList<>()).add(event);\n}\nList<String> snapshot(String tenant) {\n    return Collections.unmodifiableList(events.get(tenant));\n}\n```\n\nПроверьте двух авторов одного tenant и читателя. Какие события должен увидеть уже выданный снимок после очередного добавления?\n\n:::details Разбор\nАтомарно создаётся отображение `tenant → list`, но следующий `ArrayList.add` выполняется уже вне операции карты. Несколько writers меняют одни и те же поля списка без координации: возможны потерянные элементы и несогласованное чтение. `unmodifiableList` запрещает запись через возвращённую ссылку, однако остаётся представлением исходного списка. Его содержимое продолжает меняться; безопасной публикации каждой последующей мутации карта не обеспечивает. Замена ArrayList на синхронизированный список защитила бы отдельные методы, но снимок всё равно потребовал бы отдельного копирования под соответствующей блокировкой.\n\nПри заданном небольшом пределе удобно хранить неизменяемые версии и заменять значение атомарной операцией по ключу:\n\n```java\nfinal class Events {\n    private final ConcurrentHashMap<String, List<String>> values =\n            new ConcurrentHashMap<>();\n\n    void add(String tenant, String event) {\n        Objects.requireNonNull(tenant);\n        Objects.requireNonNull(event);\n        values.compute(tenant, (key, old) -> {\n            if (old != null && old.size() >= 1000) {\n                throw new IllegalStateException(\"tenant limit reached\");\n            }\n            List<String> next = new ArrayList<>(old == null ? List.of() : old);\n            next.add(event);\n            return List.copyOf(next);\n        });\n    }\n    List<String> snapshot(String tenant) {\n        return values.getOrDefault(tenant, List.of());\n    }\n}\n```\n\nОперации `compute` для одного ключа сериализуют изменения. Каждая новая версия включает предыдущую плюс событие, а опубликованный список больше не мутируется. Reader может получить версию до или после конкурентной записи; обе являются допустимым снимком. Строки неизменяемые, поэтому дополнительного глубокого копирования здесь не требуется. Лимит проверяется внутри той же атомарной операции: два writers не смогут одновременно обойти проверку ёмкости.\n\nДля проверки запустите несколько writers с уникальными событиями, дождитесь их завершения и сравните размер и множество ожидаемых значений. Сохраните промежуточный snapshot, сделайте ещё add и убедитесь, что старый снимок не изменился. Конкурентная попытка добавить 1001-й элемент должна завершиться явным отказом без потери уже записанных данных.\n\nКомпромисс — каждое добавление копирует O(n) ссылок, последовательность из n записей потребует O(n²) копирований. Для больших потоков нужны другая структура, очереди или журнал; нельзя переносить это решение без заданного малого предела. Callback `compute` должен быть коротким и без сетевого I/O. Гарантии относятся к одному ключу, а не к снимку всей карты.\n\n:::"
+  },
+  "16.8": {
+   "id": "16.8",
+   "chapter": 16,
+   "num": 8,
+   "pos": 8,
+   "order": 522,
+   "section": {
+    "ru": "Конкурентная запись и выборка из БД",
+    "en": "Concurrent writes and database reads"
+   },
+   "titleEn": "How do you save a draft that two authors edit?",
+   "titleRu": "Как сохранить черновик, который редактируют два автора?",
+   "prevId": "16.7",
+   "nextId": "16.9",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#8-как-сохранить-черновик-который-редактируют-два-автора",
+   "bodyRu": "Требование: PostgreSQL 17, `READ COMMITTED`. Пользователь редактирует текст черновика вне транзакции. Два пользователя открыли версию 7. Первый успешно сохранил свой текст. Второй должен получить конфликт, а не затереть первый результат. Автоматическое слияние текстов запрещено.\n\nПлохой код:\n\n```sql\n-- После минут редактирования в браузере:\nUPDATE draft SET body = :new_body WHERE id = :id;\n-- API возвращает 200, если изменилась одна строка.\n```\n\nКакой HTTP-ответ получит второй автор при сохранении и какой текст останется в базе?\n\nДополнительный вопрос. Черновик версии 7 содержал «Июнь». Другой автор поменял текст на «Июль», затем вернул «Июнь». Можно ли вместо версии передавать прежний текст и сравнивать его в `WHERE`, если по требованиям нужно заметить любую промежуточную правку?\n\n:::details Разбор\nБаза сериализует сами записи одной строки, но не знает, на какой версии основано решение пользователя. Второй UPDATE корректно дождётся первого, а затем заменит его body. Оба запроса затронут одну строку и вернут успех. Это потерянное обновление на уровне пользовательского намерения: правка происходила между запросами и не входила в удерживаемую DB-транзакцию. Держать `FOR UPDATE` несколько минут, пока человек печатает, дорого и ненадёжно; браузер может исчезнуть, а остальные редакторы останутся заблокированы.\n\nПередавайте в ответе чтения номер версии и требуйте его при сохранении. Сравнение версии и запись должны составлять один условный UPDATE:\n\n```sql\n-- draft: id bigint PK, body text NOT NULL,\n--        version bigint NOT NULL DEFAULT 0 CHECK (version >= 0).\nUPDATE draft\nSET body = :new_body,\n    version = version + 1\nWHERE id = :id\n  AND version = :expected_version\nRETURNING id, body, version;\n```\n\nОдна возвращённая строка означает успех и содержит новую версию. Ноль строк означает отсутствие подходящей версии: API отвечает конфликтом либо отдельным результатом «не найдено» после оговорённой проверки. Скрывать конфликт повтором с актуальной версией запрещено: такой retry снова затрёт чужой текст и отменит смысл optimistic locking. Клиенту нужно показать актуальную правку и предложить осознанное повторное редактирование. Все пути изменения body обязаны увеличивать version; административный UPDATE без этого нарушит протокол.\n\nПроверка использует две DB-сессии. Обе читают version=7; первая обновляет и держит транзакцию открытой, вторая выполняет UPDATE с expected_version=7. После commit первой второй запрос должен вернуть ноль строк. Повторите сценарий с rollback первой: тогда вторая вправе успешно сохранить версию 8. Проверьте также, что API действительно различает пустой `RETURNING` и успешный результат.\n\n**Ответ на дополнительный вопрос.** Проверка по тексту пропустит обе правки, поскольку исходное значение восстановилось. При увеличении версии с каждым сохранением у строки теперь версия 9. Обновление с ожидаемой версией 7 затронет ноль строк, хотя текст совпадает. Это отдельный тест на конфликт после возврата к прежнему значению.\n\nЦена — явные конфликты и необходимость UX для их разрешения. Это подход для редактирования целого значения. Для независимых приращений счётчика уместнее атомарная арифметика в БД, а для совместного текста — отдельная модель слияния. На другом уровне изоляции дополнительно возможна ошибка сериализации; её нельзя автоматически превращать в успех.\n\n:::"
+  },
+  "16.9": {
+   "id": "16.9",
+   "chapter": 16,
+   "num": 9,
+   "pos": 9,
+   "order": 523,
+   "section": {
+    "ru": "Конкурентная запись и выборка из БД",
+    "en": "Concurrent writes and database reads"
+   },
+   "titleEn": "Which handler gets the next job from the queue?",
+   "titleRu": "Какой обработчик получит следующее задание из очереди?",
+   "prevId": "16.8",
+   "nextId": "16.10",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#9-какой-обработчик-получит-следующее-задание-из-очереди",
+   "bodyRu": "Требование: несколько workers забирают задания из PostgreSQL 17. Одно задание должно быть передано только одному worker. Внешней обработки пока нет: нужно атомарно перевести одну строку из `ready` в `running` и вернуть её payload. Все workers используют одинаковый протокол.\n\nПлохой код:\n\n```sql\n-- JDBC connection работает с autoCommit=true.\nSELECT id, payload FROM job WHERE state = 'ready'\nORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1;\n-- Java читает ResultSet и закрывает Statement.\nUPDATE job SET state = 'running' WHERE id = :selected_id;\n```\n\nПройдите шаги двух обработчиков до и после завершения каждой транзакции. Что позволяют заключить возвращённые строки?\n\n:::details Разбор\n`FOR UPDATE SKIP LOCKED` пропускает строки, которые сейчас заблокированы другими транзакциями. Он не помечает строку навсегда занятой. При autocommit транзакция SELECT завершается после окончания statement, и её row lock освобождается. До следующего UPDATE другой worker вправе выбрать ту же строку со state=ready. Оба получат payload и сообщат о владении заданием. Сам по себе SKIP LOCKED решает ожидание конкурентов в момент чтения, но не создаёт долговечную бронь.\n\nОбъедините выбор и изменение одной SQL-командой; возвращаемое значение ещё нельзя отдавать обработчику до успешного commit:\n\n```sql\nBEGIN;\nWITH picked AS (\n    SELECT id\n    FROM job\n    WHERE state = 'ready'\n    ORDER BY id\n    LIMIT 1\n    FOR UPDATE SKIP LOCKED\n)\nUPDATE job AS j\nSET state = 'running',\n    worker_id = :worker_id,\n    started_at = clock_timestamp()\nFROM picked\nWHERE j.id = picked.id\nRETURNING j.id, j.payload;\nCOMMIT;\n-- Только теперь передаём payload выбранному worker.\n```\n\nSELECT держит lock до конца этой же транзакции, а UPDATE меняет условие пригодности задания. Другой worker либо пропустит заблокированную строку, либо после commit уже не найдёт её среди ready. Пустой результат означает «сейчас ничего не забрали», а не обязательно «во всей системе нет ready»: подходящая строка могла быть заблокирована. Ошибка commit означает, что передавать задание как подтверждённо своё нельзя. Для неопределённого исхода commit нужен идентификатор попытки и сверка состояния.\n\nПроверяйте двумя сессиями: первая выполняет CTE и останавливается перед commit; вторая должна забрать другое задание либо получить пустой результат. После commit первой повторный захват не должен вернуть её id. После rollback первой её задание снова доступно. Проверка уникальности полученных id при параллельном запуске дополняет, но не заменяет это расписание.\n\nКомпромисс: если worker упадёт после commit, запись останется running. Для полноценной очереди нужны lease/heartbeat, правила повторного захвата и идемпотентная обработка; приведённый код гарантирует только атомарное первоначальное резервирование. Он также не обещает строгую FIFO-очерёдность при блокировках.\n\n:::"
+  },
+  "16.10": {
+   "id": "16.10",
+   "chapter": 16,
+   "num": 10,
+   "pos": 10,
+   "order": 524,
+   "section": {
+    "ru": "Конкурентная запись и выборка из БД",
+    "en": "Concurrent writes and database reads"
+   },
+   "titleEn": "How much memory will importing a million rows take?",
+   "titleRu": "Сколько памяти займёт импорт миллиона строк?",
+   "prevId": "16.9",
+   "nextId": "16.11",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#10-сколько-памяти-займёт-импорт-миллиона-строк",
+   "bodyRu": "Требование: импортировать миллион независимых строк одной транзакцией с rollback всего импорта при ошибке. Источник отдаёт `Iterator<Row>`, не удерживающий прошлые строки. Entity без связей, listener не накапливает объекты. ID генерируется sequence с подходящим allocationSize. Hibernate 6.6, Java 17. Одновременно в persistence context должно быть O(50) новых сущностей.\n\nПлохой код:\n\n```java\n// hibernate.jdbc.batch_size=50\n@Transactional\npublic void importRows(Iterator<Row> source) {\n    while (source.hasNext()) {\n        entityManager.persist(new ImportEntity(source.next()));\n    }\n}\n```\n\nОцените число объектов в памяти после сотой и миллионной строки. Как проверить границу памяти при сохранении общего rollback?\n\n:::details Разбор\nНастройка JDBC batching группирует совместимые SQL-команды для отправки драйверу. Она не удаляет managed entities из persistence context. После миллиона persist сессия может удерживать миллион объектов и служебные структуры, даже если SQL уже отправлялся пакетами. Автоматический flush тоже не означает очистки контекста. Поэтому увеличение batch_size не обеспечивает заявленную границу памяти и иногда добавляет давление на heap.\n\nОбрабатываем источник последовательно и после каждого небольшого блока сначала отправляем изменения, затем отсоединяем сущности. Метод вызывается извне через Spring-прокси; entityManager — выделенный для этой операции транзакционный контекст:\n\n```java\n@Transactional\npublic void importRows(Iterator<Row> source) {\n    entityManager.unwrap(org.hibernate.Session.class).setJdbcBatchSize(50);\n    int pending = 0;\n    while (source.hasNext()) {\n        entityManager.persist(new ImportEntity(source.next()));\n        if (++pending == 50) {\n            entityManager.flush();\n            entityManager.clear();\n            pending = 0;\n        }\n    }\n    if (pending != 0) {\n        entityManager.flush();\n        entityManager.clear();\n    }\n}\n```\n\n`clear` перед flush потерял бы ещё не синхронизированные изменения. Правильный порядок ограничивает managed-набор примерно текущими 50 независимыми сущностями. После clear старые объекты detached: последующие изменения их полей автоматически не сохранятся. Не следует применять такой clear к общему persistence context с чужими незавершёнными изменениями. Источник тоже обязан оставаться потоковым; переданный Iterator от огромного List не освобождает сам список.\n\nFlush не делает commit, поэтому последующий rollback отменит SQL всех обработанных блоков. Проверьте ошибку ближе к концу импорта: после отката в таблице не должно быть ни одной новой строки. Через Hibernate statistics или профилирование проверьте число managed entities и отсутствие роста удержанных сущностей с объёмом импорта. Логи драйвера/метрики должны отдельно подтвердить фактические JDBC batches; последовательность вызовов persist не доказывает их наличие.\n\nКомпромисс — одна длинная транзакция всё равно удерживает соединение, создаёт WAL и может усиливать конкуренцию. Если нужна короткая транзакция на блок, придётся изменить требование общей атомарности или импортировать в staging. Генератор IDENTITY может отключать insert batching; sequence выбрана в условии сознательно.\n\n:::"
+  },
+  "16.11": {
+   "id": "16.11",
+   "chapter": 16,
+   "num": 11,
+   "pos": 11,
+   "order": 525,
+   "section": {
+    "ru": "Конкурентная запись и выборка из БД",
+    "en": "Concurrent writes and database reads"
+   },
+   "titleEn": "How do you get a page of orders with all their items?",
+   "titleRu": "Как получить страницу заказов со всеми позициями?",
+   "prevId": "16.10",
+   "nextId": "16.12",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#11-как-получить-страницу-заказов-со-всеми-позициями",
+   "bodyRu": "Требование: вернуть первые 20 заказов с `id > afterId` по возрастанию id и со всеми items. У заказа максимум 50 items, есть заказы без items. Нужен один согласованный снимок чтения. PostgreSQL 17, Hibernate 6.6. Загружать все заказы ради одной страницы запрещено.\n\nПлохой код:\n\n```java\nreturn em.createQuery(\"\"\"\n        select o from Order o left join fetch o.items\n        where o.id > :after order by o.id\n        \"\"\", Order.class)\n    .setParameter(\"after\", afterId)\n    .setMaxResults(20)\n    .getResultList();\n```\n\nСравните результат и объём чтения на заказах с нулём, одной и пятьюдесятью позициями.\n\n:::details Разбор\nОдин заказ после соединения представлен несколькими SQL-строками. Ограничение до 20 таких строк могло бы обрезать items последнего заказа и вернуть меньше 20 родителей. Чтобы сохранить коллекции, Hibernate при сочетании collection fetch join и ограничения результатов может загрузить большой набор и применить пагинацию в памяти. Отсутствие N+1 тогда куплено чтением всех подходящих заказов. `select distinct o` не превращает 20 SQL-строк в 20 полных коллекций: SQL и объектная дедупликация работают с разной гранулярностью.\n\nСначала ограничиваем родителей без fetch join, затем загружаем коллекции только выбранных id. Ниже метод Spring-бина с обычным транзакционным `EntityManager` и `JpaTransactionManager`. Внешний вызов через прокси создаёт отдельную read-only `REPEATABLE READ`-транзакцию и чистый persistence context; extended context здесь не используется:\n\n```java\n@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ,\n               propagation = Propagation.REQUIRES_NEW)\npublic List<Order> page(long afterId) {\n    List<Long> ids = em.createQuery(\"\"\"\n            select o.id from Order o\n            where o.id > :after order by o.id\n            \"\"\", Long.class)\n        .setParameter(\"after\", afterId).setMaxResults(20).getResultList();\n    if (ids.isEmpty()) return List.of();\n\n    return em.createQuery(\"\"\"\n            select distinct o from Order o left join fetch o.items\n            where o.id in :ids order by o.id\n            \"\"\", Order.class)\n        .setParameter(\"ids\", ids).getResultList();\n}\n```\n\nВторой запрос не имеет limit, поэтому включает все items выбранных заказов; left join сохраняет родителей без items. Один снимок не позволяет удалению между запросами превратить выбранные 20 id в неполную страницу. Порядок возвращённых заказов явно восстановлен через order by, а порядок items отдельно задаётся mapping или сортировкой. Если допустимы меняющиеся данные между двумя SELECT, можно выбрать более слабый контракт и READ COMMITTED, но это уже другое требование.\n\nПроверка: создайте больше 20 заказов, неодинаковое число items, включая ноль. Убедитесь, что вернулись именно первые 20 id и полные коллекции. В SQL первого запроса должен присутствовать limit; второй должен фильтроваться этими id. Включите `hibernate.query.fail_on_pagination_over_collection_fetch=true`, чтобы случайное возвращение старого запроса проваливалось явно.\n\nЦена — два запроса и память для items выбранной страницы. Ограничение «50 items на заказ» существенно: без него даже страница одного родителя может быть огромной. Для такого случая нужна отдельная пагинация детей или DTO-агрегация. Долгую транзакцию не следует переносить между HTTP-страницами; `REQUIRES_NEW` внутри другой транзакции также потребует отдельного connection.\n\n:::"
+  },
+  "16.12": {
+   "id": "16.12",
+   "chapter": 16,
+   "num": 12,
+   "pos": 12,
+   "order": 526,
+   "section": {
+    "ru": "Потоковая обработка и память",
+    "en": "Stream processing and memory"
+   },
+   "titleEn": "How do you pick the first hundred distinct ids from a file?",
+   "titleRu": "Как выбрать первые сто различных идентификаторов из файла?",
+   "prevId": "16.11",
+   "nextId": "16.13",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#12-как-выбрать-первые-сто-различных-идентификаторов-из-файла",
+   "bodyRu": "Требование: файл содержит до 10 миллионов строк, каждая — непустой ID длиной максимум 1000 символов. Вернуть первые 100 различных ID в порядке первого появления, либо все, если различных меньше 100. Дополнительная память должна зависеть от 100 ID, а не от размера файла. Сортировка не нужна.\n\nПлохой код:\n\n```java\ntry (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) {\n    List<String> all = lines.distinct().toList();\n    return all.stream().limit(100).toList();\n}\n```\n\nСравните два файла: в первом сотый различный ID встретился в начале, во втором его вообще нет. Сколько данных потребуется прочитать и сохранить?\n\n:::details Разбор\nПервый `toList` заканчивает pipeline и полностью обходит источник. Чтобы получить все различные ID, `distinct` удерживает состояние для уже встреченных значений, а список сохраняет весь результат. Поздний limit работает уже с материализованным набором и не уменьшает работу первого pipeline. Слово Stream само по себе не означает ограниченное потребление памяти: важны состояние промежуточных операций, положение short-circuit операции и выбранный terminal operation.\n\nПри заданной семантике limit можно включить в тот же последовательный pipeline сразу после distinct:\n\n```java\nstatic List<String> firstUnique(Path path) throws IOException {\n    try (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) {\n        return lines.sequential()\n                .distinct()\n                .limit(100)\n                .toList();\n    }\n}\n```\n\nПоследовательный упорядоченный обход сохраняет первое появление каждого ID. После сотого различного значения downstream прекращает запрос новых элементов. Пока накоплено меньше ста уникальных строк, множество distinct тоже содержит меньше ста; после достижения границы больше не растёт. Результирующий список содержит максимум сто строк, источник закрывается при выходе из try. Ограниченная длина строки нужна для оценки памяти: даже одна произвольно длинная строка могла бы нарушить абсолютный byte-budget.\n\nДля n прочитанных строк время ожидаемо O(n) с хешированием строк, дополнительное состояние — O(min(u,100) × L), где u — число различных ID, L — ограничение длины. Если во всём файле только 99 уникальных ID, придётся прочитать файл до конца; bounded memory не означает bounded I/O. `limit(100).distinct()` неравнозначен: он проверит только первые сто строк и может вернуть слишком мало уникальных значений.\n\nПроверяйте файл с повторами перед сотым уникальным ID, файл с 99 различными и очень длинным хвостом, пустой файл и порядок результата. Для проверки ранней остановки удобно отдельно прогнать эквивалентный pipeline на счётчике через `peek`: после сотого нового ID хвост не должен обрабатываться. Не делайте `parallel()` частью решения без измерений: упорядоченный distinct в параллельном pipeline может потребовать существенной буферизации. Если нужна глобальная сортировка всех уникальных ID, перенести limit таким образом уже нельзя: потребуется другая задача, например top-k или внешняя сортировка.\n\n:::"
+  },
+  "16.13": {
+   "id": "16.13",
+   "chapter": 16,
+   "num": 13,
+   "pos": 13,
+   "order": 527,
+   "section": {
+    "ru": "Контекст выполнения, блокировки и вычисления",
+    "en": "Execution context, locks and computation"
+   },
+   "titleEn": "Which language will the pool's next task see?",
+   "titleRu": "Какой язык увидит следующая задача пула?",
+   "prevId": "16.12",
+   "nextId": "16.14",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#13-какой-язык-увидит-следующая-задача-пула",
+   "bodyRu": "Однопоточный executor обслуживает независимые запросы. Если заголовок языка отсутствует, обработчик должен выбрать английский по умолчанию. Метод вызывается на верхней границе каждого запроса; вложенных вызовов нет.\n\n```java\nstatic final ThreadLocal<String> language = new ThreadLocal<>();\n\nstatic void serve(String header, Runnable handler) {\n    if (header != null) language.set(header);\n    handler.run();\n}\n```\n\nПервый запрос передал `\"fr\"`, а его обработчик завершился исключением. Затем тот же executor выполнил запрос без заголовка. Как проверить результат без ожидания по таймеру?\n\n:::details Разбор\n`ThreadLocal` принадлежит потоку, который пул повторно использует. После первого запроса в потоке осталось `\"fr\"`. У второго запроса нет явного значения, но вызов `language.get()` всё ещё увидит старое.\n\n```java\nstatic void serve(String header, Runnable handler) {\n    try {\n        language.set(header == null ? \"en\" : header);\n        handler.run();\n    } finally {\n        language.remove();\n    }\n}\n```\n\nТест отправляет первый запрос через `submit`, вызывает `get()` и проверяет причину `ExecutionException`. В том же однопоточном executor второй запрос записывает увиденный язык в доступный тесту результат. Ожидайте `\"en\"` внутри второго вызова и `null` при отдельном чтении в том же рабочем потоке после завершения запроса. Вложенные области контекста потребовали бы восстановления внешнего значения; здесь граница одного запроса задана явно.\n\n:::"
+  },
+  "16.14": {
+   "id": "16.14",
+   "chapter": 16,
+   "num": 14,
+   "pos": 14,
+   "order": 528,
+   "section": {
+    "ru": "Контекст выполнения, блокировки и вычисления",
+    "en": "Execution context, locks and computation"
+   },
+   "titleEn": "What will updating a busy report return?",
+   "titleRu": "Что вернёт обновление занятого отчёта?",
+   "prevId": "16.13",
+   "nextId": "16.15",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#14-что-вернёт-обновление-занятого-отчёта",
+   "bodyRu": "Фоновый расчёт и ручное обновление одного отчёта используют общий `ReentrantLock`. Ручной вызов должен вернуть `false` сразу, если расчёт уже идёт в другом потоке.\n\n```java\nboolean refresh() {\n    try {\n        if (!lock.tryLock()) return false;\n        rebuild();\n        return true;\n    } finally {\n        lock.unlock();\n    }\n}\n```\n\nЧто фактически получит вызывающий код на каждой ветке, включая исключение из `rebuild()`?\n\n:::details Разбор\nПосле неудачного `tryLock()` Java выполняет `finally` до возврата значения. Поток не владеет замком, поэтому `unlock()` бросит `IllegalMonitorStateException` вместо обещанного `false`. При успешном захвате замок освобождается штатно, даже если `rebuild()` бросил исключение.\n\n```java\nboolean refresh() {\n    if (!lock.tryLock()) return false;\n    try {\n        rebuild();\n        return true;\n    } finally {\n        lock.unlock();\n    }\n}\n```\n\nДля проверки занятый замок должен удерживать **другой** поток: повторный захват владельцем разрешён. Пусть владелец сигнализирует через `CountDownLatch` после захвата и держит замок до явного сигнала теста. Проверьте `false` и ноль вызовов `rebuild()`, затем освободите владельца. Отдельно заставьте `rebuild()` бросить исключение и убедитесь, что после него замок доступен другому потоку.\n\n:::"
+  },
+  "16.15": {
+   "id": "16.15",
+   "chapter": 16,
+   "num": 15,
+   "pos": 15,
+   "order": 529,
+   "section": {
+    "ru": "Контекст выполнения, блокировки и вычисления",
+    "en": "Execution context, locks and computation"
+   },
+   "titleEn": "How many points will the parallel calculation award?",
+   "titleRu": "Сколько начислит параллельный расчёт баллов?",
+   "prevId": "16.14",
+   "nextId": null,
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/concurrency-and-data.md#15-сколько-начислит-параллельный-расчёт-баллов",
+   "bodyRu": "За отчёт начисляется 100 приветственных баллов плюс сумма всех операций. Пустой отчёт тоже даёт 100 баллов. Вход помещается в память, итог и промежуточные суммы помещаются в `long`.\n\n```java\nstatic long points(List<Long> deltas) {\n    return deltas.parallelStream().reduce(100L, Long::sum);\n}\n```\n\nПоследовательная версия прошла проверку на операциях 2 и 3. Сохранится ли результат, если эти две записи попадут в разные части при параллельной обработке?\n\n:::details Разбор\n`reduce(identity, op)` требует нейтрального значения: `op(identity, x)` должно давать `x`. Для сложения это ноль. Если две части обрабатываются отдельно, первая может дать 102, вторая 103, а после объединения выйдет 205. Конкретное разбиение реализации не обещано. Приветственные баллы относятся ко всему отчёту и прибавляются один раз после объединения.\n\n```java\nstatic long points(List<Long> deltas) {\n    return 100L + deltas.parallelStream().mapToLong(Long::longValue).sum();\n}\n```\n\nПроверяйте пустой список (100), `[2, 3]` (105) и `[2, -2]` (100). Проверку свойства разбиения можно сделать детерминированно: посчитайте чистые суммы двух произвольных половин отдельно, объедините их и прибавьте бонус один раз. Результат должен совпадать с обычным циклом для любого места разреза. Корректность отделена от вопроса о скорости: параллельный проход для коротких списков может добавить накладные расходы.\n\n:::"
+  }
+ }
+}

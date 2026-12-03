@@ -1,0 +1,210 @@
+{
+ "chapter": 17,
+ "file": "review/web-and-integration.md",
+ "questions": {
+  "17.1": {
+   "id": "17.1",
+   "chapter": 17,
+   "num": 1,
+   "pos": 1,
+   "order": 530,
+   "section": {
+    "ru": "Доступ и доверие к запросу",
+    "en": "Access and trusting the request"
+   },
+   "titleEn": "Who can delete a batch of drafts?",
+   "titleRu": "Кто может удалить пакет черновиков?",
+   "prevId": null,
+   "nextId": "17.2",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#1-кто-может-удалить-пакет-черновиков",
+   "bodyRu": "Контракт: пользователь удаляет от 1 до 100 своих черновиков внутри активного tenant. Если хотя бы один ID недоступен, не удаляется ничего; клиент получает одинаковый 404 для отсутствующего и чужого документа. Tenant и actor берутся из проверенного principal, права на членство в tenant уже проверены.\n\n```java\n@Transactional\npublic void delete(List<Long> ids, Actor actor) {\n    var first = repository.findById(ids.get(0)).orElseThrow();\n    if (!first.getOwnerId().equals(actor.id())) throw new Forbidden();\n    repository.deleteAllByIdInBatch(ids);\n}\n```\n\nСравните запросы со своим, чужим и отсутствующим ID. Какие изменения останутся после ответа в каждом случае?\n\n:::details Разбор\nПроверен один объект, а операция затрагивает всё множество. Даже проверка tenant первого документа отсутствует. Аннотация транзакции обеспечивает атомарность выполненных изменений, но не добавляет авторизацию к repository-методу. Перестановка ID меняет результат проверки при неизменном намерении пользователя. UUID затрудняет угадывание, однако чужой ID может быть известен из ссылки.\n\nДостаточно одного условного удаления и проверки числа строк. Ниже SQL для PostgreSQL 16 и схема сервисного метода; `deleteOwnedDrafts` возвращает update count, параметры связываются, список не конкатенируется в SQL:\n\n```sql\nDELETE FROM document\nWHERE id = ANY (:ids)\n  AND tenant_id = :tenant\n  AND owner_id = :actor\n  AND status = 'DRAFT';\n```\n\n```java\n@Transactional\npublic void delete(List<Long> ids, Actor actor) {\n    if (ids.isEmpty() || ids.size() > 100 || ids.contains(null)) {\n        throw new BadRequest();\n    }\n    Set<Long> distinct = Set.copyOf(ids);\n    int removed = repository.deleteOwnedDrafts(\n            distinct, actor.tenantId(), actor.id());\n    if (removed != distinct.size()) throw new NotFound();\n}\n```\n\n`NotFound` здесь — unchecked-исключение, выходящее за границу Spring proxy: оно откатывает уже удалённые свои строки. Дубли ID разрешены и означают одно удаление. Нельзя поймать исключение внутри этого метода и нормально вернуться: тогда частичное удаление подтвердится. Внешний advice преобразует ошибку после rollback в согласованный 404.\n\nИнтеграционная проверка вызывает реальный Spring-бин и читает БД из новой транзакции: свой плюс чужой, свой плюс отсутствующий, другой tenant, опубликованный документ, дубли и параллельная публикация. После отказа свой документ должен сохраниться. Это модель «только владелец»; общий доступ и делегирование требуют дополнительного предиката политики. При JPA bulk SQL также учитывают устаревший persistence context.\n\n:::"
+  },
+  "17.2": {
+   "id": "17.2",
+   "chapter": 17,
+   "num": 2,
+   "pos": 2,
+   "order": 531,
+   "section": {
+    "ru": "Доступ и доверие к запросу",
+    "en": "Access and trusting the request"
+   },
+   "titleEn": "Which responses of the report service will the client handle?",
+   "titleRu": "Какие ответы сервиса отчётов обработает клиент?",
+   "prevId": "17.1",
+   "nextId": "17.3",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#2-какие-ответы-сервиса-отчётов-обработает-клиент",
+   "bodyRu": "Контракт: сервис получает PDF только из `https://reports.partner.example:443`; партнёрские redirect не поддерживаются. Пользователь присылает URL. Секретный заголовок добавляет backend. Инфраструктурная egress-политика разрешает клиенту соединяться только с партнёром, DNS и TLS управляются доверенной конфигурацией.\n\n```java\nURI uri = URI.create(input);\nif (!uri.getHost().endsWith(\"partner.example\")) throw new BadRequest();\nHttpClient client = HttpClient.newBuilder()\n        .followRedirects(HttpClient.Redirect.ALWAYS).build();\nreturn client.send(HttpRequest.newBuilder(uri)\n        .header(\"Authorization\", \"Bearer \" + secret).build(),\n        HttpResponse.BodyHandlers.ofByteArray()).body();\n```\n\nПройдите обычную загрузку и ответ 302. Каким должен быть итог для каждого варианта по контракту?\n\n:::details Разбор\nСуффикс допускает посторонние имена, а scheme и port не проверяются. Главное окно — смена адреса после проверки: redirect на loopback или metadata endpoint вызывает уже HTTP-клиент. Нельзя рассчитывать, что правила переноса `Authorization` конкретной реализации предотвратят сам доступ во внутреннюю сеть.\n\nДля этого контракта пользовательский URL вообще не нужен: принимаем UUID отчёта и строим адрес из фиксированного origin. Исправленный JDK-фрагмент использует `UUID reportId`, `String secret`, imports из `java.net`, `java.net.http`, `java.io`, `java.time`:\n\n```java\n// Клиент создаётся один раз на жизненный цикл приложения.\nHttpClient client = HttpClient.newBuilder()\n        .followRedirects(HttpClient.Redirect.NEVER)\n        .connectTimeout(Duration.ofSeconds(2)).build();\nURI uri = URI.create(\"https://reports.partner.example/reports/\"\n        + reportId + \".pdf\");\nHttpRequest request = HttpRequest.newBuilder(uri)\n        .timeout(Duration.ofSeconds(3))\n        .header(\"Authorization\", \"Bearer \" + secret)\n        .GET().build();\nHttpResponse<InputStream> response = client.send(\n        request, HttpResponse.BodyHandlers.ofInputStream());\ntry (InputStream body = response.body()) {\n    if (response.statusCode() != 200) {\n        throw new IOException(\"Unexpected partner status\");\n    }\n    // Ограничить поток байтов при записи; см. задачу 6.\n    consumeBoundedPdf(body);\n}\n```\n\n`consumeBoundedPdf` — прикладная функция с лимитом размера и времени чтения, здесь не реализована. Request timeout с потоковым body не следует считать полной гарантией срока чтения всего файла: для него нужен отдельный deadline/поддержка транспорта. Даже тело ошибки закрывается, redirect не выполняется.\n\nПроверяют на заглушке транспорта переход к категории `UNLISTED_DESTINATION` и отсутствие следующего обращения; отдельно — лимит байтов и deadline на небольших синтетических потоках. Если произвольные внешние URL действительно обязательны, этого решения мало: нужны политика адресов всех переходов, защита от DNS rebinding и контроль фактического egress. Одиночный `InetAddress.getByName` перед новым DNS-разрешением клиента оставляет гонку.\n\n:::"
+  },
+  "17.3": {
+   "id": "17.3",
+   "chapter": 17,
+   "num": 3,
+   "pos": 3,
+   "order": 532,
+   "section": {
+    "ru": "Доступ и доверие к запросу",
+    "en": "Access and trusting the request"
+   },
+   "titleEn": "Which tokens will the payment API accept?",
+   "titleRu": "Какие токены примет платёжный API?",
+   "prevId": "17.2",
+   "nextId": "17.4",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#3-какие-токены-примет-платёжный-api",
+   "bodyRu": "Контракт ресурса: принимать только RS256 access tokens доверенного issuer `https://id.example`, с audience `billing-api`, обязательными `exp` и `token_use=access`. Доверенный JWKS задан конфигурацией, ID tokens имеют `token_use=id`. Проверки ролей выполняются позже, отдельно от проверки токена.\n\n```java\nNimbusJwtDecoder decoder = NimbusJwtDecoder\n        .withJwkSetUri(jwksFromConfiguration).build();\ndecoder.setJwtValidator(new JwtClaimValidator<List<String>>(\n        \"aud\", aud -> aud != null && aud.contains(\"billing-api\")));\n```\n\nПридумайте минимальный набор тестовых токенов, который проверит все требования к ресурсу. Какие из них пропустит эта конфигурация?\n\n:::details Разбор\nSetter заменяет набор validators. Разработчик добавил audience, но потерял стандартную проверку времени и не проверяет ожидаемый issuer. Общий ключ подписи не доказывает назначение токена: подписанный токен другого API или другого профиля может быть криптографически корректен. Подмена токена не требует подделывать подпись.\n\nМинимальная композиция для Spring Security 6.5; imports находятся в `oauth2.jwt`, `oauth2.core`, `oauth2.jose.jws`, `java.time` и `java.util`:\n\n```java\nNimbusJwtDecoder decoder = NimbusJwtDecoder\n        .withJwkSetUri(jwksFromConfiguration)\n        .jwsAlgorithms(algorithms -> {\n            algorithms.clear();\n            algorithms.add(SignatureAlgorithm.RS256);\n        }).build();\nOAuth2TokenValidator<Jwt> defaults =\n        JwtValidators.createDefaultWithIssuer(\"https://id.example\");\ndecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(\n        defaults,\n        new JwtClaimValidator<List<String>>(\"aud\",\n                aud -> aud != null && aud.contains(\"billing-api\")),\n        new JwtClaimValidator<Instant>(\"exp\", Objects::nonNull),\n        new JwtClaimValidator<String>(\"token_use\", \"access\"::equals)));\n```\n\nЭто конфигурационный фрагмент для bean `JwtDecoder`, подключённого к resource-server filter chain, а не самостоятельный authentication filter. Default validators сохраняют проверки `exp`/`nbf` с допустимым clock skew; отдельный validator требует наличия `exp`. `token_use` — условие этого issuer, не универсальный claim OAuth. Если issuer различает профили по `typ`, необходимо валидировать именно согласованный профиль вместо придуманного поля.\n\nПроверки выполняют настоящим decoder над подписанными тестовыми токенами: неверные issuer, audience, ключ, алгоритм, истёкший срок, будущее `nbf`, отсутствующий `exp`, ID token. Один положительный сценарий не обнаруживает замену validators. Малформированный тип claim тоже должен приводить к отказу. Сетевые ошибки JWKS требуют контролируемой обработки и ротации, но не разрешения токена «на время сбоя». После проверки JWT всё ещё нужна объектная авторизация из задачи 1.\n\n:::"
+  },
+  "17.4": {
+   "id": "17.4",
+   "chapter": 17,
+   "num": 4,
+   "pos": 4,
+   "order": 533,
+   "section": {
+    "ru": "Доступ и доверие к запросу",
+    "en": "Access and trusting the request"
+   },
+   "titleEn": "When can you confirm the bonus notification?",
+   "titleRu": "Когда можно подтвердить уведомление о начислении бонуса?",
+   "prevId": "17.3",
+   "nextId": "17.5",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#4-когда-можно-подтвердить-уведомление-о-начислении-бонуса",
+   "bodyRu": "Контракт собственного протокола: подписываются ASCII timestamp в секундах, точка и исходные байты JSON. Допуск времени — ±300 секунд; `eventId` внутри подписанного JSON уникален у провайдера. Доставка повторяется семь дней, бонус должен начислиться один раз. Это учебный протокол, а не реализация конкретного платёжного SDK.\n\n```java\nString canonical = mapper.writeValueAsString(parsedRequest);\nif (hmac(secret, canonical).equals(signature)) {\n    bonuses.add(parsedRequest.customerId(), parsedRequest.amount());\n}\n```\n\nРазберите исходную доставку, повтор и падение между приёмом и фактическим начислением. Какой ответ получит отправитель?\n\n:::details Разбор\nПорядок полей, пробелы и escape-последовательности меняют байты, даже если данные эквивалентны. Timestamp тоже должен быть подписан: иначе отправитель повтора заменит только время. Подлинность сообщения не делает его новым. Для чужого провайдера используют его SDK и точную спецификацию, не подгоняют подпись собственной нормализацией JSON.\n\nJDK 17-фрагмент проверки при заранее ограниченном body и заголовках; imports: `javax.crypto.*`, `javax.crypto.spec.SecretKeySpec`, `java.security.*`, `java.nio.charset.StandardCharsets`, `java.time.*`, `java.util.HexFormat`:\n\n```java\nlong seconds = Long.parseLong(timestamp); // ошибки парсинга -> отказ\nInstant now = clock.instant();\nInstant sent = Instant.ofEpochSecond(seconds);\nif (sent.isBefore(now.minusSeconds(300))\n        || sent.isAfter(now.plusSeconds(300))) throw new SecurityException();\nMac mac = Mac.getInstance(\"HmacSHA256\");\nmac.init(new SecretKeySpec(secretBytes, \"HmacSHA256\"));\nmac.update((timestamp + \".\").getBytes(StandardCharsets.US_ASCII));\nbyte[] expected = mac.doFinal(rawBody);\nbyte[] actual = HexFormat.of().parseHex(signature);\nif (actual.length != 32 || !MessageDigest.isEqual(expected, actual)) {\n    throw new SecurityException();\n}\n```\n\nТолько после проверки разбирают JSON, валидируют бизнес-поля и сохраняют событие в inbox. Схема транзакции PostgreSQL 16:\n\n```sql\nINSERT INTO webhook_inbox(provider, event_id, payload)\nVALUES (:provider, :signed_event_id, :verified_payload)\nON CONFLICT (provider, event_id) DO NOTHING;\n-- UNIQUE(provider, event_id); commit до HTTP 2xx.\n```\n\nWorker атомарно начисляет бонус и отмечает inbox обработанным; при падении повторяет. Таблица сохраняет дедупликацию минимум согласованные семь дней. Для повторного ID с отличающимся содержимым нужна диагностика конфликта, а не второе начисление. Timestamp ограничивает старые захваченные доставки; inbox подавляет повторы внутри окна и новые подписанные попытки провайдера.\n\nПроверяют исходный body, изменение одного байта, старый и будущий timestamp, два одновременных события с одним ID, падение после inbox commit и до начисления. Нельзя вернуть 2xx сразу после помещения в память executor: процесс потеряет принятую работу.\n\n:::"
+  },
+  "17.5": {
+   "id": "17.5",
+   "chapter": 17,
+   "num": 5,
+   "pos": 5,
+   "order": 534,
+   "section": {
+    "ru": "Данные, файлы и диагностика",
+    "en": "Data, files and diagnostics"
+   },
+   "titleEn": "What data will be kept in the login log?",
+   "titleRu": "Какие данные сохранятся в журнале входа?",
+   "prevId": "17.4",
+   "nextId": "17.6",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#5-какие-данные-сохранятся-в-журнале-входа",
+   "bodyRu": "Контракт: в логи интеграции разрешены серверный operation ID, статус партнёра, длительность и код исхода. Пароль, bearer token, URL с query и response body запрещены. У `LoginRequest.toString()` уже скрыт password. HTTP-клиент при ошибке включает URI и body в текст исключения.\n\n```java\ntry {\n    client.login(request);\n} catch (PartnerHttpException ex) {\n    log.warn(\"Login failed request={} reason={}\", request, ex.getMessage());\n    throw new GatewayException(ex);\n}\n```\n\nПроверьте журнал при успешном логине и при ошибке партнёра. Какие диагностические данные нужны в этих двух случаях?\n\n:::details Разбор\nСекрет проходит по независимому каналу: `ex.getMessage()` и цепочке cause. Маскирование DTO не меняет текст исключения клиента. Оборачивание с cause сохраняет исходный body; глобальный logger или APM позже выгрузит его целиком. Логирование уровня DEBUG тоже остаётся логированием с копиями в сборщиках и архиве.\n\nИсправление делают на границе адаптера. Ниже прикладной Java-фрагмент: `statusCode()` возвращает только числовой HTTP-статус, `operationId` создан сервером, `GatewayFailure` содержит лишь безопасные поля и не сохраняет исходный cause:\n\n```java\ntry {\n    client.login(request);\n} catch (PartnerHttpException ex) {\n    int status = ex.statusCode();\n    log.warn(\"partner_login_failed operationId={} status={} kind={}\",\n            operationId, status, \"HTTP_ERROR\");\n    throw new GatewayFailure(operationId, status);\n} catch (PartnerTimeoutException ex) {\n    log.warn(\"partner_login_failed operationId={} kind={}\",\n            operationId, \"TIMEOUT\");\n    throw new GatewayFailure(operationId, null);\n}\n```\n\nПотеря исходного сообщения здесь осознанная: вместо него адаптер сохраняет тип безопасного исхода. Если нужна отдельная защищённая диагностика, её формат, доступ и редактирование проектируются явно; обычный error log не становится таким хранилищем автоматически. Лучше также убрать credentials из URL и отключить body/wire logging в клиенте, interceptors и tracing. Одного локального `catch` мало, если interceptor записывает запрос до него.\n\nПроверка использует уникальные фиктивные маркеры секрета в password, header, query и ошибочном body. Через реальный logging appender и обработчик ошибки проверяют отсутствие всех маркеров во всём захваченном выводе, включая stack traces. Дополнительно проверяют метрику отказа и доступность operation ID для расследования. Нельзя «исправить» тест одним regex по слову password: секрет может лежать в любом поле и в произвольном тексте партнёра. Разрешающий набор полей устойчивее запретного списка названий.\n\n:::"
+  },
+  "17.6": {
+   "id": "17.6",
+   "chapter": 17,
+   "num": 6,
+   "pos": 6,
+   "order": 535,
+   "section": {
+    "ru": "Данные, файлы и диагностика",
+    "en": "Data, files and diagnostics"
+   },
+   "titleEn": "How do you upload a file with a five-megabyte limit?",
+   "titleRu": "Как загрузить файл с лимитом в пять мегабайт?",
+   "prevId": "17.5",
+   "nextId": "17.7",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#6-как-загрузить-файл-с-лимитом-в-пять-мегабайт",
+   "bodyRu": "Контракт: загрузка до 5 MiB сохраняется в приватный staging-каталог; после превышения лимита не должно оставаться частичного файла. Каталог заранее создан и доступен на запись только сервису. Имя клиента используется только как метаданные, входной `InputStream` закрывает вызывающий код.\n\n```java\nbyte[] bytes = input.readAllBytes();\nif (bytes.length > 5 * 1024 * 1024) throw new TooLarge();\nFiles.write(root.resolve(originalFilename), bytes);\n```\n\nОцените память и состояние каталога для пустого файла, файла ровно 5 MiB и потока большей длины без известного размера.\n\n:::details Разбор\nПамять уже выделена до проверки. Несколько одновременных потоков способны исчерпать heap раньше отказа. Отдельная проблема — путь из имени пользователя: абсолютный путь и переход к родительскому каталогу могут вывести запись за root. Сокращение имени до basename устраняет часть вариантов, но не даёт уникальности и не определяет поведение при совпадении имён.\n\nМетод для Java 17, imports: `java.io.*`, `java.nio.file.*`. Он генерирует имя, закрывает output и удаляет файл после неуспеха:\n\n```java\nstatic Path store(InputStream input, Path root) throws IOException {\n    long limit = 5L * 1024 * 1024;\n    Path file = Files.createTempFile(root, \"upload-\", \".part\");\n    boolean complete = false;\n    try {\n        try (OutputStream output = Files.newOutputStream(file)) {\n            byte[] buffer = new byte[8192];\n            long total = 0;\n            for (int n; (n = input.read(buffer)) != -1;) {\n                if (n > limit - total) throw new IOException(\"Upload too large\");\n                output.write(buffer, 0, n);\n                total += n;\n            }\n        }\n        complete = true;\n        return file;\n    } finally {\n        if (!complete) Files.deleteIfExists(file);\n    }\n}\n```\n\nФлаг ставится после успешного `close()`: ошибка закрытия тоже удаляет неполный результат. Если удаление само завершится ошибкой, требуется эксплуатационная уборка и сигнал о сбое; недоступный диск не позволяет обещать физическое удаление при любых обстоятельствах. Сохранённый файл ещё не опубликован: затем нужны проверка формата и содержимого, привязка владельца и перевод из staging в доступное состояние.\n\nЭтот метод ограничивает одну запись, а не multipart parser до вызова: в Spring Boot 3.x дополнительно задают `spring.servlet.multipart.max-file-size` и `spring.servlet.multipart.max-request-size`, лимиты proxy, число одновременных загрузок и дисковую квоту. Медленный бесконечный источник требует deadline чтения транспортного уровня. Проверяют пустой поток, ровно лимит, лимит плюс байт, исключение input и невозможность записи; после отказа staging пуст. Не следует объявлять файл безопасным лишь потому, что он помещается в 5 MiB.\n\n:::"
+  },
+  "17.7": {
+   "id": "17.7",
+   "chapter": 17,
+   "num": 7,
+   "pos": 7,
+   "order": 536,
+   "section": {
+    "ru": "Данные, файлы и диагностика",
+    "en": "Data, files and diagnostics"
+   },
+   "titleEn": "What do you check before publishing files from a ZIP?",
+   "titleRu": "Что проверить перед публикацией файлов из ZIP?",
+   "prevId": "17.6",
+   "nextId": "17.8",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#7-что-проверить-перед-публикацией-файлов-из-zip",
+   "bodyRu": "Контракт ZIP-импорта: максимум 100 обычных файлов, 20 MiB суммарно распакованных данных всех entries, включая данные directory entries. Каждый импорт получает новый приватный каталог без symlinks, конкурирующих писателей и вложенных архивов. При отказе весь каталог удаляется, ни одна запись не публикуется. Путь root — `/srv/import`, имя ZIP-entry недоверенное.\n\n```java\nPath target = root.resolve(entry.getName()).normalize();\nif (!target.toString().startsWith(root.toString())) throw new BadArchive();\nFiles.copy(zip, target, StandardCopyOption.REPLACE_EXISTING);\n```\n\nПроверьте расположение результата и расход ресурсов для архива в пределах лимита и при превышении каждой установленной границы.\n\n:::details Разбор\nСтроковый префикс не сравнивает компоненты пути: соседний каталог может иметь похожее имя, не находясь внутри разрешённого корня. `Path.startsWith` решает именно эту ошибку, но лексическое сравнение не отслеживает symlinks на диске. Поэтому условие приватного нового каталога и отсутствие внешнего писателя — часть решения, а не мелкая оговорка.\n\nНиже псевдокод Java 17: цикл, helpers лимита и рекурсивной уборки сокращены, фрагмент сам по себе не runnable. `root` заранее приводится к абсолютному нормализованному пути:\n\n```java\nlong remaining = 20L * 1024 * 1024;\nint files = 0;\nint entries = 0;\nfor (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {\n    if (++entries > 200 || entry.getName().length() > 1024) {\n        throw new BadArchive();\n    }\n    Path relative = Path.of(entry.getName());\n    Path target = root.resolve(relative).normalize();\n    if (relative.isAbsolute() || !target.startsWith(root)\n            || target.equals(root) || relative.getNameCount() > 20) {\n        throw new BadArchive();\n    }\n    if (entry.isDirectory()) {\n        remaining -= copyAtMost(zip, OutputStream.nullOutputStream(), remaining);\n        continue; // entry дочитана с лимитом; каталоги создаём для файлов\n    }\n    if (++files > 100) throw new BadArchive();\n    Files.createDirectories(target.getParent());\n    try (OutputStream out = Files.newOutputStream(target,\n            StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {\n        long written = copyAtMost(zip, out, remaining);\n        remaining -= written;\n    }\n}\n```\n\n`copyAtMost` считает реальные распакованные байты, бросает исключение при первом лишнем байте и не закрывает общий ZIP stream; `entry.getSize()` не является проверкой. Directory entry тоже может содержать данные: их ограниченно читают в `nullOutputStream` и вычитают из общего бюджета. Простой `continue` опасен: следующий `getNextEntry()` вызывает `closeEntry()`, дочитывающий предыдущую entry без нашего счётчика. При превышении лимита импорт немедленно прекращают и закрывают сам stream, не пытаясь дочитать entry.\n\n`CREATE_NEW` запрещает перезапись пути и повтор файла. Снаружи `try/finally` удаляет дерево при отказе; публикация разрешена после полного успеха. Лимиты entries и путей защищают от множества пустых каталогов; deadline ограничивает время.\n\nОбычный `ZipInputStream` здесь пишет обычные файлы, не восстанавливая symlinks. При смене extractor это условие перепроверяют. Проверки политики используют категории `INSIDE_ROOT`, `OUTSIDE_ROOT`, `DUPLICATE_FILE`. На небольших безопасных данных и искусственно сниженном бюджете проверяют общий счётчик directory+file, точную границу, отказ при её превышении и предел числа entries. На разных ОС правила пути отличаются; тесты выполняют на целевой платформе.\n\n:::"
+  },
+  "17.8": {
+   "id": "17.8",
+   "chapter": 17,
+   "num": 8,
+   "pos": 8,
+   "order": 537,
+   "section": {
+    "ru": "Данные, файлы и диагностика",
+    "en": "Data, files and diagnostics"
+   },
+   "titleEn": "What will the client see after a registration error?",
+   "titleRu": "Что увидит клиент после ошибки регистрации?",
+   "prevId": "17.7",
+   "nextId": "17.9",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#8-что-увидит-клиент-после-ошибки-регистрации",
+   "bodyRu": "Контракт регистрации: HTTP 400 содержит только стабильный код ошибки, имя публичного поля и случайный request ID. Значения password, reset token и внутренние сообщения валидатора не возвращаются. Разработчик добавил общий Spring MVC handler, чтобы UI мог подсвечивать неверные поля.\n\n```java\n@ExceptionHandler(MethodArgumentNotValidException.class)\nResponseEntity<?> invalid(MethodArgumentNotValidException ex) {\n    return ResponseEntity.badRequest().body(ex.getBindingResult().getFieldErrors());\n}\n```\n\nСформулируйте ожидаемое тело ответа при отклонённом пароле и сравните с тем, что вернёт handler.\n\n:::details Разбор\n`FieldError` — внутренний диагностический объект. Он содержит rejected value и дополнительные сведения, а не только пару field/message. Сериализация всего объекта отдаёт чувствительное значение обратно через error path, даже если успешный response DTO уже безопасен. Ответ могут дополнительно сохранить браузерная аналитика, gateway и системы диагностики клиента.\n\nНужна явная проекция. Ниже фрагмент Spring Framework 6.x / Boot 3.x; records являются DTO ответа, `MethodArgumentNotValidException` и аннотация импортируются из Spring MVC:\n\n```java\nrecord Violation(String field, String code) {}\nrecord InvalidRequest(String code, String requestId,\n                      List<Violation> violations) {}\n\n@ExceptionHandler(MethodArgumentNotValidException.class)\nResponseEntity<InvalidRequest> invalid(MethodArgumentNotValidException ex) {\n    Set<String> publicFields = Set.of(\"email\", \"password\", \"displayName\");\n    List<Violation> errors = ex.getBindingResult().getFieldErrors().stream()\n            .filter(error -> publicFields.contains(error.getField()))\n            .map(error -> new Violation(error.getField(), \"INVALID_VALUE\"))\n            .distinct().limit(20).toList();\n    return ResponseEntity.badRequest().body(new InvalidRequest(\n            \"VALIDATION_FAILED\", UUID.randomUUID().toString(), errors));\n}\n```\n\nКод ошибки здесь намеренно общий: более точные публичные коды можно получить разрешающим отображением типов constraint, не пересылкой `getDefaultMessage()`. Динамические пути полей массивов и map keys также недоверенны; их надо нормализовать в публичные имена либо исключать. Для общей 500-ошибки применяют тот же принцип: фиксированное описание, request ID, без exception message, SQL и внутренних URI.\n\nПроверяют HTTP-ответ сериализованного advice, а не только объект до Jackson: невалидный длинный password с уникальным маркером, ошибка вложенного поля, class-level constraint, неизвестное поле и сбой БД. Тело и заголовки не должны содержать маркер или stack trace; request ID должен связываться с безопасной диагностикой. Этот handler не обрабатывает автоматически ошибки Spring Security filter chain: authentication entry point и access denied handler настраивают отдельно. Корректный статус помогает клиенту и мониторингу, но приватность определяется содержимым ответа.\n\n:::"
+  },
+  "17.9": {
+   "id": "17.9",
+   "chapter": 17,
+   "num": 9,
+   "pos": 9,
+   "order": 538,
+   "section": {
+    "ru": "Завершение операций и фоновые задачи",
+    "en": "Completing operations and background tasks"
+   },
+   "titleEn": "How do you retry a payment after a timeout?",
+   "titleRu": "Как повторить платёж после таймаута?",
+   "prevId": "17.8",
+   "nextId": "17.10",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#9-как-повторить-платёж-после-таймаута",
+   "bodyRu": "Контракт провайдера: тот же ключ с тем же телом возвращает прежний платёж в течение семи дней; ключ с другим телом даёт конфликт. Локальный payment intent создан до вызова, хранится устойчиво. При timeout разрешено повторить тот же intent; новая покупка создаёт другой intent. Используется блокирующий `Retry.executeSupplier` Resilience4j 2.x.\n\n```java\nreturn retry.executeSupplier(() -> {\n    String key = UUID.randomUUID().toString();\n    PaymentBody body = new PaymentBody(cart.currentTotal(), Instant.now());\n    return provider.charge(key, body);\n});\n```\n\nПройдите таймаут, рестарт приложения и повтор запроса. Сколько списаний допускает контракт и сколько допускает код?\n\n:::details Разбор\nSupplier исполняется заново на каждой попытке, поэтому повтор превращается в новую операцию у провайдера. Даже при стабильном ключе заново собранное тело меняет timestamp и сумму: это уже другой запрос и конфликт контракта. Исправление должно зафиксировать идентичность и данные до первого сетевого эффекта, а не только до первого вызова данной JVM-функции.\n\nПрикладной фрагмент: `loadAuthorized` проверяет принадлежность intent пользователю/tenant; intent хранит ключ и неизменяемый снимок параметров. `PaymentBody` — record с immutable-компонентами, клиент не мутирует объект:\n\n```java\nPaymentIntent intent = intents.loadAuthorized(intentId, actor);\nString key = intent.providerKey();\nPaymentBody body = new PaymentBody(intent.amountMinor(), intent.currency(),\n        intent.merchantReference(), intent.createdAt());\nreturn retry.executeSupplier(() -> provider.charge(key, body));\n```\n\nЗагрузка и создание intent происходят в коротких локальных транзакциях, сетевой retry — вне них. Если протокол подписывает точные байты, а не семантические поля, сохраняют и повторно используют именно сериализованный body. После рестарта читают тот же intent; новый UUID при восстановлении не создают. При истечении семидневного окна автоматический повтор может быть небезопасен: нужна сверка статуса, а не бесконечный retry.\n\nRetry-политика отдельно ограничивает попытки и общий deadline, разрешает только согласованные временные сбои. Ошибки валидации, конфликт тела и бизнес-отказ не становятся успешными от повторов. Исчерпание retry после timeout не доказывает отсутствие списания: intent остаётся с неизвестным исходом до reconciliation. `@Retry` также не обеспечивает дедупликацию входящих HTTP-запросов — они должны ссылаться на один intent.\n\nПроверка провайдера-заглушки: первая попытка фиксирует платёж и теряет ответ; вторая должна получить ровно те же key и body. Затем перезапуск обработчика и изменение корзины: сохранённый intent всё равно повторяется без изменений. Проверяют один эффект, а не один вызов: два сетевых обращения допустимы.\n\n:::"
+  },
+  "17.10": {
+   "id": "17.10",
+   "chapter": 17,
+   "num": 10,
+   "pos": 10,
+   "order": 539,
+   "section": {
+    "ru": "Завершение операций и фоновые задачи",
+    "en": "Completing operations and background tasks"
+   },
+   "titleEn": "When do you acknowledge processing of a Kafka message?",
+   "titleRu": "В какой момент подтверждать обработку сообщения Kafka?",
+   "prevId": "17.9",
+   "nextId": "17.11",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#10-в-какой-момент-подтверждать-обработку-сообщения-kafka",
+   "bodyRu": "Контракт: Spring Kafka 3.3, record listener, `enable.auto.commit=false`, `AckMode.MANUAL_IMMEDIATE`, `asyncAcks=false`. Сообщение начисляет бонус в PostgreSQL. Обработка допускает replay, но не потерю события и не двойной бонус. Успех listener означает завершённый DB commit, порядок одной партиции нужно сохранять.\n\n```java\n@KafkaListener(topics = \"bonuses\", groupId = \"bonus-worker\")\npublic void receive(BonusEvent event, Acknowledgment ack) {\n    executor.submit(() -> bonusService.apply(event));\n    ack.acknowledge();\n}\n```\n\nРазберите сбой сразу после возврата из listener и сразу после фиксации в базе. Какие наблюдаемые результаты возможны?\n\n:::details Разбор\nПодтверждена постановка задачи в память, хотя бизнес-обработка не завершена. Offset может быть зафиксирован, затем worker или процесс падает: Kafka уже не обязана доставлять запись заново этому group. Исключение спрятано в проигнорированном `Future`, поэтому контейнерный error handler его тоже не видит.\n\nПростейшее исправление — синхронная обработка на listener thread:\n\n```java\n@KafkaListener(topics = \"bonuses\", groupId = \"bonus-worker\")\npublic void receive(BonusEvent event, Acknowledgment ack) {\n    bonusService.applyOnce(event); // другой Spring-бин, commit до return\n    ack.acknowledge();\n}\n```\n\nВ `applyOnce` одна DB-транзакция вставляет `(consumer_name, event_id)` с UNIQUE через `ON CONFLICT DO NOTHING`, при новой записи начисляет бонус и подтверждает обе записи вместе. Исключение выходит наружу. Это не готовый repository-код: SQL и сервис реализуются для своей схемы. При падении после DB commit и до ack придёт дубль, который остановит маркер. Долгая обработка требует настройки `max.poll.interval.ms` и `max.poll.records`; дополнительную параллельность обычно получают партициями и concurrency контейнера.\n\nМеханический ack из произвольного executor опасен: задачи завершаются не по порядку, подтверждение более позднего offset может перескочить незавершённую запись. `asyncAcks` поддерживает отложенные подтверждения внутри poll, но меняет управление потоком и допускает повторы; он не добавляет атомарности с БД. Собственный вызов методов `KafkaConsumer` с worker тоже нарушает его модель потоков.\n\nПроверка с реальным broker и DB воспроизводит падение до commit, после commit до ack, бизнес-исключение и повтор одного event ID. В каждом случае итоговый бонус один; исключение до commit должно достигать контейнерного обработчика. Для poison message явно определяют quarantine/DLT и условия подтверждения: «записать warning и ack в finally» незаметно меняет контракт на потерю.\n\n:::"
+  },
+  "17.11": {
+   "id": "17.11",
+   "chapter": 17,
+   "num": 11,
+   "pos": 11,
+   "order": 540,
+   "section": {
+    "ru": "Завершение операций и фоновые задачи",
+    "en": "Completing operations and background tasks"
+   },
+   "titleEn": "Whose permissions count for a delayed export?",
+   "titleRu": "Чьи права учитывать при отложенном экспорте?",
+   "prevId": "17.10",
+   "nextId": "17.12",
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#11-чьи-права-учитывать-при-отложенном-экспорте",
+   "bodyRu": "Контракт: пользователь создаёт отложенный экспорт; перед началом чтения данных права проверяются заново. Отозванное членство запрещает запуск. Уже начатый экспорт завершает согласованный снимок, скачивание всегда требует актуальных прав. Job устойчиво сохранён до HTTP 202; executor лишь ускоряет запуск worker.\n\n```java\nSecurityContext captured = SecurityContextHolder.getContext();\nexecutor.submit(() -> {\n    SecurityContextHolder.setContext(captured);\n    exporter.exportAllForCurrentTenant();\n});\n```\n\nСопоставьте три момента: постановку задания, начало чтения и скачивание. В каком случае пользователь получит файл, если его права изменились?\n\n:::details Разбор\nЗахвачена ссылка на изменяемый security context, а worker не восстанавливает прежнее значение. Но даже корректная инфраструктурная обёртка решает только перенос/очистку контекста: старое authentication не гарантирует актуальных прав спустя час. В условии задана конкретная точка проверки, поэтому её необходимо выразить в бизнес-протоколе задания.\n\nИсправленная схема Java 17, прикладные helpers явно сокращены:\n\n```java\nrecord ExportCommand(UUID jobId, UUID actorId, UUID tenantId) {}\n\nvoid run(ExportCommand command) {\n    // claimAndAuthorize: одна транзакция с проверкой живого membership.\n    // Только успешный claim переводит PENDING -> RUNNING.\n    if (!jobs.claimAndAuthorize(command)) return;\n    try {\n        exporter.exportSnapshot(command.jobId(), command.tenantId());\n        jobs.complete(command.jobId());\n    } catch (RuntimeException ex) {\n        jobs.failOrScheduleRetry(command.jobId());\n        throw ex;\n    }\n}\n```\n\nКоманда содержит идентификаторы, не bearer token и не servlet request. `claimAndAuthorize` проверяет сохранённые данные job, tenant, actor и текущую membership; значения команды не являются самостоятельным доказательством доступа. Все запросы экспорта явно ограничиваются tenant. Если отзыв и запуск конкурируют, общая блокировка строки membership и единый протокол обновления задают порядок: кто первым подтвердил транзакцию, тот определяет допустимость старта. Проверка членства и смена статуса в независимых транзакциях оставят окно гонки.\n\nРезультат хранится приватно; download endpoint повторно проверяет доступ. Для падения worker нужен lease и восстановление `RUNNING`, а публикация файла должна быть идемпотентна по job ID. Иначе ошибка после записи файла до `complete` создаст повторный артефакт. Эти helpers здесь являются протоколом, не обещанием готовой реализации очереди.\n\nПроверяют очередь с задержкой: отозвать membership после 202, запустить job, убедиться в отсутствии чтения данных. Отдельно — отзыв во время `RUNNING` согласно разрешённому контракту и отказ скачивания после отзыва. Если бизнес требует немедленно прерывать уже начатый экспорт, модель меняется: нужны дополнительные проверки и отмена, одного контекста недостаточно.\n\n:::"
+  },
+  "17.12": {
+   "id": "17.12",
+   "chapter": 17,
+   "num": 12,
+   "pos": 12,
+   "order": 541,
+   "section": {
+    "ru": "Завершение операций и фоновые задачи",
+    "en": "Completing operations and background tasks"
+   },
+   "titleEn": "When are the payment mark and the audit record saved?",
+   "titleRu": "Когда сохранятся отметка об оплате и запись аудита?",
+   "prevId": "17.11",
+   "nextId": null,
+   "source": "https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/review/web-and-integration.md#12-когда-сохранятся-отметка-об-оплате-и-запись-аудита",
+   "bodyRu": "Контракт: после оплаты `order.paid=true` и запись локального аудита должны фиксироваться атомарно. Spring Framework 6.x, JPA, обычная thread-bound транзакция; event публикуется внутри неё. Никакой внешний HTTP-вызов в listener не нужен. Тест проверяет только состояние полученной entity, а не новую транзакцию чтения.\n\n```java\n@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)\npublic void paid(OrderPaid event) {\n    Order order = repository.findById(event.orderId()).orElseThrow();\n    order.setPaid(true);\n    auditRepository.save(new Audit(event.orderId(), \"PAID\"));\n}\n```\n\nПроверьте, что увидит независимый читатель после завершения платежа и при ошибке записи аудита. Как проверить это интеграционным тестом?\n\n:::details Разбор\nВ фазе `AFTER_COMMIT` исходная транзакция уже завершила commit. Ресурсы ещё могут оставаться привязанными к потоку, а обращение к данным выглядит участвующим в прежней транзакции. Однако следующего commit для этих изменений не будет. JPA dirty checking и наблюдение изменённого Java-объекта не доказывают устойчивую запись. Принудительный flush не возвращает уже завершённую транзакцию к жизни.\n\nКонтракт требует одной атомарной фиксации, поэтому обязательную запись проще выполнить в исходном transactional service:\n\n```java\n@Transactional\npublic void markPaid(UUID orderId) {\n    Order order = repository.findById(orderId).orElseThrow();\n    if (order.isPaid()) return; // допустимый повтор по условию\n    order.setPaid(true);\n    auditRepository.save(new Audit(orderId, \"PAID\"));\n}\n```\n\nЭто фрагмент метода Spring-бина, вызываемого через proxy. Для конкурентных оплат нужен отдельный механизм сериализации: `@Version`, блокировка строки либо условное обновление с проверкой количества строк; простая проверка `isPaid` не делает аудит идемпотентным при двух транзакциях. В схеме полезен UNIQUE для единственного факта оплаты, если таков бизнес-инвариант.\n\n`BEFORE_COMMIT` listener может присоединить обязательную локальную запись к исходной транзакции, но делает важный путь менее явным. `REQUIRES_NEW` на отдельном бине обеспечивает новый commit после исходного, однако это уже две транзакции: первая может успешно завершиться, а аудит — упасть. Он подходит только при допустимом отдельном эффекте и наличии восстановления. Для обязательной последующей доставки сохраняют outbox в первой транзакции, не надеются на callback в памяти.\n\nПроверка вызывает сервис без окружающей тестовой транзакции, затем читает order и audit из нового persistence context. Инъекция ошибки записи аудита должна оставить оба изменения неподтверждёнными. Повтор и два одновременных вызова проверяют отдельно. Если event публикуется вне транзакции, listener по умолчанию вообще не вызывается; `fallbackExecution=true` меняет поведение, но не создаёт исходную атомарность.\n\n:::\n[← Методика код-ревью](../code-review.md) · [Задачи на рассуждение](../reasoning-questions.md)"
+  }
+ }
+}

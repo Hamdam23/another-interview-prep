@@ -1,0 +1,595 @@
+# English question titles: id<TAB>title. Asked questions use the title from the Notion laps.
+1.2	Core principles of OOP
+1.6	Abstract classes and interfaces: key differences
+1.31	Default and static interface methods, and the diamond problem
+1.27	Access modifiers: private, package-private, protected and public
+1.5	Pass by value or by reference
+1.49	Why do a field and a method of the same object give different answers after a cast?
+1.1	equals() and hashCode()
+1.10	How to create an immutable class
+1.30	Deep copy and shallow copy: Cloneable, copy constructor, serialization
+1.20	Records and sealed classes
+1.48	Why doesn't a record with an array get content-based equality, and how do you protect its state?
+1.8	The keywords final, finally and finalize
+1.9	The static keyword: fields, methods, blocks and nested classes
+1.28	Order of class and object initialization in an inheritance hierarchy
+1.23	Overloading and overriding methods
+1.34	How does the compiler choose between widening, boxing and varargs in overloading?
+1.35	Think: why does null cause an ambiguous overload and an unexpected unboxing?
+1.26	Primitive types: sizes, widening and narrowing, overflow and precision loss
+1.50	Where does an expression with a post-increment index write?
+1.36	Money with BigDecimal: scale, precision and rounding
+1.11	Autoboxing and unboxing: wrapper classes and their traps
+1.3	String pool and immutability
+1.25	StringBuilder, StringBuffer and string concatenation
+1.37	Why isn't String.length() always the number of characters on screen?
+1.21	Comparable and Comparator
+1.33	Date/Time API (java.time): LocalDateTime, Instant, Duration and Period
+1.51	Can you shift elements inside the same array with System.arraycopy?
+1.12	Generics: type erasure and wildcards (PECS)
+1.38	Generic method or wildcard, and capture conversion
+1.4	Exception hierarchy: checked and unchecked
+2.4	The Java Collections Framework hierarchy
+2.20	Choosing a collection for the job
+2.25	equals() and hashCode() of List, Set and Map
+2.31	Subtracting one collection from another with duplicates
+2.12	Immutable collections: List.of vs Arrays.asList vs Collections.unmodifiableList
+2.21	What subList returns and why changing the original list breaks the view
+2.22	Changing a Map through keySet, values and entrySet
+2.26	Traps of Arrays.asList with primitives and Collection.toArray
+2.29	SequencedCollection, SequencedSet and SequencedMap in Java 21
+2.2	ArrayList vs LinkedList and the Big O of their main operations
+2.24	size vs capacity, and why new ArrayList<>(100) has no hundred elements
+2.23	Why `List<Integer>.remove(1)` removes the second element, not the number 1
+2.9	Iterator and Iterable: what they're for, how the iterator's remove() works, and what's under for-each
+2.6	Fail-fast vs fail-safe iterators
+2.32	Inserting an element during iteration, and what previous() returns
+2.14	Sorting collections: Collections.sort, TimSort, stability and complexity
+2.28	How binarySearch encodes a missing element, and what it needs from the sort order
+2.1	How HashMap works: hashing, buckets, collisions, trees and resize
+2.33	Why fully iterating two HashMaps of the same size can cost differently
+2.11	Requirements for objects used as HashMap keys
+2.7	How HashSet works and why there's a plain HashMap inside
+2.34	Printing repeated values once each, in the right order
+2.5	HashMap vs TreeMap vs LinkedHashMap
+2.35	A permission set with EnumSet that gets no extra right after an update
+2.15	LinkedHashMap: insertion order, access order and an LRU cache out of the box
+2.16	TreeMap and NavigableMap: the red-black tree and navigation methods
+2.10	Special Map implementations: WeakHashMap, EnumMap and IdentityHashMap
+2.27	getOrDefault, putIfAbsent, computeIfAbsent and merge with null values
+2.8	PriorityQueue and the Queue/Deque method pairs: offer/poll/peek vs add/remove/element
+2.18	ArrayDeque: why it's used for stacks and queues instead of Stack and LinkedList
+2.36	Processing a string with Backspace and keeping the input order
+2.30	Think-through: finding the top-K events, and why changing a priority breaks PriorityQueue
+2.3	How ConcurrentHashMap works and why it beats Collections.synchronizedMap()
+2.17	CopyOnWriteArrayList: how it works and when it beats a synchronized list
+2.19	Blocking queues: ArrayBlockingQueue, LinkedBlockingQueue, SynchronousQueue
+2.13	Vector, Hashtable and Stack: why they're legacy and what to use instead
+1.39	What is heap pollution, and why does a raw List delay the error until the read?
+1.40	Why can't you overload methods taking `List<String>` and `List<Integer>`, and what are bridge methods for?
+1.41	Why do generic varargs cause a warning, and when is @SafeVarargs acceptable?
+1.29	Custom exceptions: checked or unchecked, and when each is justified
+1.22	try-with-resources and AutoCloseable
+1.7	Methods of Object: toString, clone, finalize, wait and notify
+1.13	Functional interfaces and lambda expressions
+1.52	When is the receiver of a bound method reference evaluated?
+1.15	Optional: purpose and usage patterns
+1.53	How do you get an email from an Optional when the address lookup also returns an Optional?
+1.14	Stream API: operations, laziness and Collectors
+1.42	How do you collect a Stream into a Map when keys repeat and order matters?
+1.43	How do downstream collectors change the result of groupingBy?
+1.44	Think-through: why does a parallel reduce with an identity give the wrong sum?
+1.45	Why might peek not run, and why can't required processing rely on it?
+1.46	How is consuming a Stream different from closing it, and how do you process a file again?
+1.47	How does Stream handle null, and why does allMatch on an empty stream return true?
+1.16	Class loading and the ClassLoader hierarchy
+1.17	Reflection API: purpose, uses and cost
+1.18	Serialization: Serializable, transient, serialVersionUID and Externalizable
+1.19	Nested classes: static, inner, local and anonymous
+1.32	Custom annotations: @Target, @Retention and processing through Reflection
+1.54	Why is it dangerous to store enum.ordinal() in a message or a database row?
+1.24	Overview of what's new in Java 9–21
+3.3	How do the JDK, JRE and JVM differ?
+3.1	How is JVM memory organized: the difference between the heap and the stack
+3.27	Why can't you tell the exact size of an object from its class fields?
+3.7	The ClassLoader hierarchy (Bootstrap, Platform, Application) and parent delegation
+3.17	When does class initialization block other threads, and what happens after an error in a static block?
+3.18	Why doesn't the same class name guarantee type compatibility, and how is that tied to ClassLoader leaks?
+3.28	Why does an old client still see the old value of a constant after a library update?
+3.29	A library was built on a new JDK. How do you check whether it will run on an older JVM?
+3.8	How the JVM runs code: the interpreter, the C1/C2 JIT compilers and tiered compilation
+3.30	What can you learn about invokedynamic from the bytecode of a plain lambda?
+3.12	JVM optimizations for code and data: Compact Strings, String Deduplication, Escape Analysis
+3.25	Why can timing a method with nanoTime mislead you, and how does JMH help?
+3.4	Heap generations (Young, Old) and how garbage collection works
+3.2	JVM garbage collectors: Serial, Parallel, G1, ZGC, Shenandoah, Epsilon
+3.6	What does System.gc() do, and does it guarantee an immediate collection?
+3.9	Reference types in Java (strong, soft, weak, phantom) and what ReferenceQueue is for
+3.31	The heap is almost empty but file descriptors ran out. Will Cleaner help instead of close?
+3.23	Why can G1 suffer from humongous objects even with free memory?
+3.24	How do you compare G1 and ZGC fairly, and what changes between JDK 21, 23 and 24?
+3.5	OutOfMemoryError and StackOverflowError: what they are and how to debug them
+3.32	The JVM died suddenly. How do you tell a fatal HotSpot crash from an OutOfMemoryError or an external kill?
+3.10	Key JVM flags: -Xms/-Xmx, choosing a GC, GC logs, HeapDumpOnOutOfMemoryError
+3.11	What is Metaspace, how did it replace PermGen, and how is its size controlled?
+3.13	JDK tools for diagnosing the JVM: jps, jstack, jmap, jstat, jcmd, JFR
+3.14	Off-heap memory and DirectByteBuffer: what they are and where they're used
+3.15	Memory leaks in Java: common causes (static collections, resources, listeners, ThreadLocal, caches) and diagnosis
+3.16	JVM/GC tuning in practice: how to answer "have you tuned it?" and which flags people really change
+3.19	How do you tell a heap leak from normal growth of live data and a temporary allocation spike?
+3.20	The heap is free but the container was OOMKilled: where to look, and how to use Native Memory Tracking
+3.21	How do you investigate latency with JFR, GC logs and application metrics?
+3.22	Shallow size, retained size and the dominator tree in a heap dump. Do circular references matter?
+3.26	Why does the app freeze when GC logs show no long collection: what is a safepoint?
+4.1	How do InputStream, Reader and the Stream API differ?
+4.2	Why does text get garbled when read, and how do you control the encoding explicitly?
+4.3	Why isn't one read(buffer) enough, and what does available() mean?
+4.4	Buffering, flush and close: how they differ and who closes the resource
+4.5	How do you choose between readString, lines, walk and streaming a large file?
+4.6	What do Path.normalize(), toRealPath() and a startsWith() check guarantee?
+4.7	How do you replace a file without partially written content, and what does durability mean?
+4.8	Is NIO always non-blocking and faster than java.io?
+4.9	How do position, limit, flip, clear and compact work on a ByteBuffer?
+4.10	Why can Channel.read/write handle only part of a message?
+4.11	How is a Selector tied to TCP, and why does "ready" not mean a complete message?
+4.12	When do you need a direct buffer, a memory-mapped file and transferTo?
+4.13	How do you use HttpClient, and how does send differ from sendAsync?
+4.14	How does a connect timeout differ from a request timeout and an overall deadline?
+4.15	What does a Java client check during TLS, and how does a truststore differ from a keystore?
+4.16	Why does a Java app keep calling the old address after a DNS change?
+5.1	What are a process and a thread, and how do they differ?
+5.2	Ways to create a thread in Java: Runnable, Callable and Thread
+5.3	The thread lifecycle: thread states in Java
+5.4	What is the difference between start() and run()?
+5.5	What are sleep(), yield() and join() for?
+5.7	What are daemon threads?
+5.8	What are a race condition and a critical section?
+5.44	Can a service sell the last ticket twice if every access to the counter is atomic?
+5.10	The Java Memory Model (JMM) and happens-before
+5.11	What is volatile for, and how does it differ from atomic classes?
+5.32	How do you publish an object safely, and why doesn't final save you from `this` escaping the constructor?
+5.33	Two volatile fields form an invariant: why can a reader still see inconsistent data?
+5.20	How do you implement a thread-safe Singleton correctly?
+5.21	CAS (compare-and-swap) and atomic classes: AtomicInteger, AtomicReference, LongAdder
+5.45	Why can the function inside updateAndGet run twice for one call?
+5.12	Monitors and mutexes: how does synchronized work?
+5.13	How do threads cooperate through wait(), notify() and notifyAll()? Why only inside a synchronized block?
+5.17	Lock API (ReentrantLock) vs synchronized, and what ReadWriteLock is
+5.46	A transfer between two accounts has a time limit. How do you take two locks and release the first on timeout?
+5.18	Synchronizers in java.util.concurrent: CountDownLatch, CyclicBarrier, Semaphore
+5.47	In a Phaser the number of tasks changes. When do you register a task so the phase doesn't end too early?
+5.19	How do thread-safe collections work (ConcurrentHashMap, CopyOnWriteArrayList)?
+5.48	Two threads swap buffers through an Exchanger. When can you modify a handed-over buffer again?
+5.22	AbstractQueuedSynchronizer (AQS): what ReentrantLock, Semaphore and CountDownLatch are built on
+5.25	StampedLock and optimistic reads
+5.14	What is ThreadLocal and what is it used for?
+5.27	ThreadLocal in practice: memory leaks, remove() and inheriting context
+5.9	Deadlock, livelock and starvation: what they are and how to avoid deadlock
+5.15	Thread pools: Executor, ExecutorService and ThreadPoolExecutor
+5.30	Sizing a thread pool: CPU-bound vs IO-bound tasks, Brian Goetz's formula
+5.39	How do you stop an executor from overloading, and why can CallerRunsPolicy or DiscardPolicy break the contract?
+5.40	How does a thread starvation deadlock happen when a parent and its subtasks share one pool?
+5.16	Future and CompletableFuture
+5.49	A hundred requests are sent to a pool. How do you handle the finished results if the first one is stuck?
+5.36	Where does a task's exception go with execute and submit, and who has to observe it?
+5.37	How do you choose between thenApply, thenCompose, handle and whenComplete without swallowing an error?
+5.38	allOf and anyOf: what do they do on an error, and why is the first to finish not the first to succeed?
+5.6	How thread interruption works: interrupt, isInterrupted, interrupted
+5.34	What to do with InterruptedException at different layers, and why is restore-and-continue dangerous?
+5.35	How does a wait timeout differ from cancelling the work, and how do you pass a shared deadline?
+5.41	How do you shut down an ExecutorService within the application's stop time?
+5.26	ScheduledExecutorService vs Timer: why you shouldn't use Timer
+5.23	Fork/Join and work stealing: RecursiveTask and RecursiveAction
+5.31	parallelStream and ForkJoinPool: why parallel streams exist and when they hurt
+5.24	Virtual threads (Project Loom, Java 21): how they differ from platform threads and where they win
+5.42	Many virtual threads, few DB connections: where do you put the limit, and why isn't one Semaphore enough?
+5.29	Structured concurrency: StructuredTaskScope and ScopedValue
+5.28	Why more threads don't always speed things up: Amdahl's law, false sharing and @Contended
+5.43	How do you tell a CPU loop, a lock wait and an exhausted pool apart from a thread dump and JFR?
+6.1	What is SQL? Statement groups: DDL, DML, DCL, TCL
+6.2	JOIN types: INNER, LEFT, RIGHT, FULL OUTER, CROSS
+6.64	How do you list employees with their direct managers from a single table?
+6.39	Why does joining two collections inflate the sums, and how do you keep the cardinality?
+6.3	GROUP BY and HAVING: aggregating and filtering groups
+6.4	UNION, UNION ALL, INTERSECT, EXCEPT: the differences
+6.5	Subqueries and CTEs (WITH)
+6.40	When is EXISTS better than JOIN, and why does NOT EXISTS differ from NOT IN?
+6.6	Window functions: ROW_NUMBER, RANK, DENSE_RANK, LAG/LEAD
+6.66	How do you list all users with a repeated name, keeping their ids?
+6.41	How does ROWS differ from RANGE, and why does LAST_VALUE return the current row?
+6.7	The quirks of NULL in SQL
+6.8	Integrity constraints: PRIMARY KEY vs UNIQUE vs FOREIGN KEY
+6.42	Why does CHECK (amount > 0) allow NULL, and where should invariants be checked?
+6.10	SELECT * vs an explicit column list; count(*) vs count(column)
+6.11	Normalization (1NF, 2NF, 3NF) and denormalization
+6.61	A sales report is needed every minute. When does a materialized view help?
+6.12	Stored procedures and triggers
+6.35	DELETE vs TRUNCATE vs DROP: mechanics, rollback, identity counters
+6.9	Indexes: B-tree, hash, composite and covering indexes
+6.43	How do you choose the column order of an index for a filter, a sort and LIMIT?
+6.65	How do you find employees hired in a calendar week when times are stored with a time zone?
+6.44	When do you need partial and expression indexes, and why does a parameter hurt the plan?
+6.13	EXPLAIN and the query execution plan
+6.45	Think-through: the plan shows actual rows = 2, loops = 100000. Why is the query slow?
+6.46	Why doesn't ANALYZE always fix a wrong row estimate?
+6.26	Pagination: LIMIT/OFFSET vs keyset (cursor) pagination
+6.47	Think-through: how do you build a cursor for ORDER BY score DESC, id ASC?
+6.14	ACID
+6.15	Transaction isolation levels and read anomalies
+6.48	Think-through: why doesn't REPEATABLE READ save the two on-call doctors?
+6.16	Database locking: optimistic and pessimistic models, deadlock
+6.49	How do you deduct a balance without a lost update or a negative balance?
+6.50	How do you correctly retry a transaction after a deadlock or a serialization failure?
+6.51	Why doesn't checking existsByEmail before INSERT guarantee uniqueness?
+6.52	How does an idempotency table protect against a repeated request after a timeout?
+6.17	MVCC: multi-version concurrency control
+6.53	Why does a long read-only transaction hold back VACUUM, even though it locks nothing with FOR UPDATE?
+6.25	Database migrations: Flyway and Liquibase
+6.54	How do you change a required column during a rolling deployment without stopping writes?
+6.55	How does CREATE INDEX CONCURRENTLY differ from a normal index build?
+6.27	Table partitioning in PostgreSQL: range, list and hash
+6.28	Replication: synchronous and asynchronous, read replicas and replication lag
+6.29	Sharding: how it differs from replication, and choosing a shard key
+6.30	Connection pools: HikariCP and choosing the pool size
+6.38	HikariCP in interviews: deep questions on configuration and operations
+6.34	JDBC under the ORM: DriverManager/DataSource, Statement vs PreparedStatement, CallableStatement, ResultSet
+6.60	How do you read millions of rows through JDBC without loading the whole result into memory?
+6.18	ORM and JPA: Entity, EntityManager, persistence context
+6.36	Primary key generation in JPA: IDENTITY / SEQUENCE / TABLE / UUID
+6.62	How will the JPA inheritance strategy change the query for payment history?
+6.37	persist vs merge vs saveOrUpdate (and getById vs getReference)
+6.56	Think-through: the UPDATE shows in the SQL log after flush. Why wasn't the row saved?
+6.22	Entity relationships: @OneToMany, @ManyToOne, @ManyToMany, mappedBy, CascadeType
+6.63	How do you map the composite key of an order line and test it in JPA?
+6.31	equals and hashCode in JPA entities
+6.23	Optimistic locking with @Version in JPA
+6.24	@Transactional in Spring: propagation and common traps
+6.20	LAZY vs EAGER loading and LazyInitializationException
+6.19	The N+1 problem and how to solve it
+6.58	How do you load a page of parents with their collections without paginating in memory?
+6.21	Hibernate caches: first level (L1), second level (L2), query cache
+6.32	Batch inserts and updates in Hibernate
+6.59	How does batch fetching differ from JDBC batching and from transaction size?
+6.57	Why does a bulk JPQL UPDATE leave old values in the EntityManager?
+6.33	Common database anti-patterns
+7.1	Inversion of Control (IoC) and Dependency Injection (DI)
+7.2	Spring containers: ApplicationContext and BeanFactory
+7.3	Spring beans: what they are, scopes and lifecycle
+7.48	Where do you keep an intermediate result if a controller serves two requests at once?
+7.37	Why is a prototype inside a singleton created only once?
+7.45	Why is a @Lazy bean still created at application startup?
+7.4	Key configuration annotations: @Bean, @Component, @Autowired, @Primary, @Qualifier
+7.44	How do you inject a list of handlers and set the order of checks?
+7.38	What changes with @Configuration(proxyBeanMethods = false)?
+7.7	Spring Boot: benefits, auto-configuration and starters
+7.39	How do you investigate why conditional configuration created the wrong bean?
+7.15	Profiles and external configuration: @Profile and application.yml
+7.43	Why is the service address filled in locally but empty on the server?
+7.17	BeanPostProcessor and BeanFactoryPostProcessor
+7.11	Circular dependencies and how Spring resolves them
+7.36	Why isn't @PostConstruct right for starting a transactional background process?
+7.5	Aspect-oriented programming (AOP) in Spring
+7.12	Proxies in Spring: JDK dynamic proxy and CGLIB, and the self-invocation problem
+7.8	Transaction management and @Transactional
+7.29	Think-through: why didn't REQUIRES_NEW inside the same service save the audit record?
+7.30	Why do you get UnexpectedRollbackException after catching an exception?
+7.31	How do checked exceptions and rollbackFor affect the transaction outcome?
+7.32	Think-through: why did REQUIRES_NEW exhaust the connection pool?
+7.33	How does NESTED differ from REQUIRES_NEW for a partial rollback?
+7.34	Why might isolation or timeout on an inner annotation change nothing?
+7.35	When does TransactionTemplate make a transaction boundary clearer than an annotation?
+7.14	Spring Data JPA: derived queries, @Query, projections and pagination
+7.47	How do you build a search with optional filters and keep the organization restriction?
+7.26	Lombok: what it generates and its traps with JPA entities
+7.13	Async and scheduled execution: @Async and @Scheduled
+7.40	What gets lost at the @Async boundary: the transaction, MDC and SecurityContext?
+7.42	How do you make @Scheduled run only once across several application instances?
+7.18	Events in Spring: ApplicationEvent and @EventListener
+7.41	Why doesn't AFTER_COMMIT yet guarantee that changes are saved and the event is delivered?
+7.19	Spring WebFlux: the reactive model, Mono and Flux
+7.16	Caching: @Cacheable, @CacheEvict and @CachePut
+7.6	Spring MVC and the Front Controller pattern (DispatcherServlet)
+7.10	Building a RESTful API: @RestController, exception handling and validation
+7.46	Why does a missing path id give 404, while a value of the wrong type can give 400?
+7.20	Validation: Bean Validation, @Valid and @Validated
+7.23	HTTP clients between services: RestTemplate, WebClient and OpenFeign
+7.24	Filter, HandlerInterceptor and AOP: what intercepts what
+7.25	Jackson in Spring: configuring ObjectMapper, annotations and circular references
+7.9	Spring Security: architecture, authentication and JWT
+7.27	Session-based vs token-based (JWT) authentication, OAuth2 and OIDC
+7.28	Storing passwords and security basics: BCrypt and the OWASP Top 10
+7.21	Spring Boot Actuator: health, info, metrics and Prometheus
+7.22	Logging: SLF4J, Logback and MDC
+8.1	What is unit testing, and how does it differ from integration and component testing?
+8.2	The testing pyramid and the main kinds of tests (including microservices)
+8.26	Think-through: which tests do you pick for a change to a payment rule?
+8.3	Test doubles: dummy, fake, stub, spy, mock
+8.13	Principles of good tests: F.I.R.S.T, independence and one check per test
+8.14	TDD and BDD: red-green-refactor and Given-When-Then
+8.11	Code coverage: JaCoCo, line vs branch coverage, and mutation testing with PIT
+8.4	JUnit 5: test lifecycle, fixtures and assertions
+8.7	Parameterized tests in JUnit 5: @ParameterizedTest, @ValueSource, @CsvSource and @MethodSource
+8.8	AssertJ and Hamcrest: fluent assertions vs plain assertEquals
+8.5	Mockito: creating mocks and stubs, and verifying behaviour
+8.10	What Mockito can and can't mock: final classes and static methods (mockito-inline and MockMaker)
+8.19	How do you test expiry and calendar boundaries with Clock?
+8.20	What does property-based testing add beyond parameterized examples?
+8.25	How does an architecture test protect module boundaries?
+8.6	Testing Spring applications: context, WebTestClient and Testcontainers
+8.12	@SpringBootTest vs slice tests: @WebMvcTest, @DataJpaTest, @JsonTest
+8.16	@Transactional, @Sql and @DirtiesContext in Spring tests
+8.21	Think-through: why is the JPA test green when in production the row violates a constraint?
+8.22	Why doesn't @Transactional clean the database after RANDOM_PORT or a background handler?
+8.24	When is Testcontainers more useful than a mock, and when does it just slow the test down?
+8.27	How do you combine the Spring context cache with the container lifecycle?
+8.30	How do you prepare tests for parallel runs without a shared table cleanup?
+8.9	WireMock: testing HTTP clients without real network calls
+8.29	Why doesn't a green WireMock test prove compatibility with the API provider?
+8.17	Testing Kafka: Embedded Kafka, Testcontainers and consumer mocks
+8.15	Testing asynchronous code: Awaitility
+8.23	How do you investigate a flaky test instead of endlessly raising the timeout?
+8.28	How do you test a race between two transactions without hoping for a random sleep?
+8.18	Load testing: metrics (RPS, latency, percentiles, error rate), tools and kinds of tests
+9.1	How does authentication differ from authorization, and why isn't a USER role enough?
+9.2	How do you store and check passwords, and why isn't SHA-256 enough?
+9.3	How do you make login and password recovery resistant to abuse?
+9.4	How does a secure server-side session work, and what does "log out on all devices" mean?
+9.5	What checks does a JWT need besides successful Base64 decoding?
+9.6	How do OAuth 2.0, OpenID Connect, an access token and an ID token differ?
+9.7	Why does PreparedStatement protect against SQL injection, while an ORM doesn't always?
+9.8	How does SSRF arise in a Java HTTP client, and why isn't checking the URL string enough?
+9.9	When does an API need CSRF protection, and what does the way JWT is sent have to do with it?
+9.10	What does CORS really do, and why doesn't it protect an API from curl?
+9.11	Why should a Java backend care about XSS even if it returns JSON?
+9.12	How do you store secrets, and what do you do if a key has already reached Git?
+9.13	How do you write useful logs without leaking passwords, tokens and personal data?
+9.14	How do you accept files safely, and why isn't the multipart max size enough?
+9.15	How do you assess the risk of a vulnerable dependency, and why isn't a CVE number enough?
+9.16	Why is Java deserialization of untrusted data dangerous, and does Serializable save you?
+10.1	Apache Kafka architecture and main components
+10.2	How partitions and consumer groups work in Kafka
+10.8	The partition key and ordering guarantees in Kafka
+10.4	Data storage in Kafka: retention policy and log compaction
+10.17	KRaft instead of ZooKeeper: metadata without an external dependency
+10.5	Apache Kafka vs RabbitMQ
+10.9	Serializers and deserializers: built-in, JSON, custom
+10.10	Schema Registry and Avro: schema evolution and compatibility
+10.24	Think-through: schema compatibility passed, but replaying old history fails. How is that possible?
+10.11	The producer under the hood: batches, compression and send order
+10.13	ISR and min.insync.replicas: replication without illusions
+10.3	Delivery guarantees (acks, exactly-once) and offset management
+10.6	Kafka consumer idempotency: deduplication and the idempotent producer
+10.28	Why doesn't a producer timeout prove the message isn't in Kafka?
+10.27	How do open transactions affect read_committed and the visible lag?
+10.15	Kafka Streams and ksqlDB: stream processing inside Kafka
+10.7	Consumer group rebalances: causes, consequences, static membership
+10.12	Partition assignment strategies: range, round-robin, sticky and cooperative-sticky
+10.18	Think-through: the database is updated but the offset isn't committed. What happens after a crash?
+10.19	How do you commit offsets when one poll batch is processed in parallel?
+10.20	Think-through: heartbeats pass, but the group keeps rebalancing. Why?
+10.14	Consumer lag: monitoring and how to fight it
+10.25	How do you tell consumer lag from business-processing delay and estimate the catch-up time?
+10.26	What happens if the committed offset was already deleted by retention, and how do you reset?
+10.16	Dead letter queues in Kafka: retry topics and handling errors
+10.21	How do you handle a poison pill if the listener isn't even called?
+10.22	When do retry topics break business order, and how do you choose an alternative?
+10.23	How do you safely replay a DLT after the bug is fixed?
+10.29	How do you test the guarantees of a Kafka integration with failure scenarios?
+11.6	Microservice architecture: pros, cons and how it differs from a monolith
+11.17	Splitting a monolith: Strangler Fig, database-per-service and Anti-Corruption Layer
+11.14	Event-driven vs request-response: when to use events and when a synchronous call
+11.15	CQRS and Event Sourcing: separating commands and queries
+11.9	Service discovery: Eureka, Consul, client-side and server-side discovery
+11.10	Centralized configuration: Spring Cloud Config, Consul and Vault
+11.1	The REST architectural style and RESTful API principles
+11.2	HTTP methods, idempotency and safety
+11.3	HTTP status codes in a REST API
+11.4	REST vs SOAP
+11.5	REST vs gRPC
+11.13	API versioning and consumer-driven contracts
+11.30	Which HTTP API changes break clients even though the JSON still deserializes?
+11.20	How do you make an idempotent POST safe under concurrent retries?
+11.8	Microservice resilience: retry, timeout, rate limiter and bulkhead (Resilience4j)
+11.21	How do you split a deadline and a retry budget across a chain of HTTP calls?
+11.22	Think-through: the client got a timeout, but the payment went through. Should it retry?
+11.23	Why doesn't cancelling a Future or an HTTP request guarantee the work stops?
+11.24	How do you choose a bulkhead when you use virtual threads or a non-blocking client?
+11.25	How do retries, a circuit breaker and a fallback relate, and why does the wrapping order matter?
+11.16	Graceful degradation and fallback strategies
+11.7	Microservice interaction patterns: API Gateway, Saga, Circuit Breaker
+11.18	Distributed transactions: 2PC vs Saga
+11.11	The Transactional Outbox and Inbox patterns
+11.26	Think-through: the outbox relay sent the event and crashed before marking it sent. What now?
+11.27	Why can an outbox with several relays reorder an aggregate's events?
+11.31	Think-through: an old Saga step finished after the compensation. How do you not revive the order?
+11.12	Distributed tracing: traceId, spanId, Micrometer Tracing, Jaeger and Zipkin
+11.19	Centralized logging: ELK, correlation ids and structured logs
+11.28	How do you keep the trace context across HTTP, an executor and Kafka messages?
+11.29	How do you notice lost business progress when HTTP is 200 and technical metrics are green?
+12.1	The SOLID principles, each one in detail
+12.2	What happens when SOLID principles are violated?
+12.3	Design patterns and anti-patterns: what they are and how patterns are classified
+12.4	The Singleton pattern and its correct implementation in Java
+12.5	The Builder pattern
+12.6	Factory Method and Abstract Factory
+12.7	Adapter and Decorator
+12.8	Proxy and Facade
+12.9	The Observer pattern
+12.10	The Strategy pattern
+12.11	Template Method and Chain of Responsibility
+12.12	Core System Design concepts: scaling, load balancing, caching
+12.13	The CAP theorem and choosing a database (SQL vs NoSQL)
+12.14	Monolithic and microservice architectures
+12.15	Redis: main data structures and typical uses (cache, sessions, rate limiter, pub/sub)
+12.16	Caching patterns: cache-aside, read-through, write-through and write-behind
+12.17	Docker: images, containers, layers and the Dockerfile cache. Best practices
+12.18	Kubernetes for interviews: Pod, Deployment, Service, Ingress, ConfigMap and Secret
+12.19	CI/CD and deployment strategies: rolling, blue-green and canary
+12.20	Rate limiting algorithms: token bucket, leaky bucket, fixed window and sliding window
+12.21	System Design task: design a URL shortener
+12.22	How to approach a System Design task in an interview
+12.23	Distributed mechanics in plain words: consistent hashing, leader election, unique ID generation and Bloom filters
+12.24	Networking for backend developers: TCP vs UDP, TLS handshake, HTTP/1.1 vs HTTP/2 vs HTTP/3, keep-alive and DNS
+12.25	How does hexagonal architecture differ from dependency injection with Spring?
+12.26	How do you choose module boundaries in a Java monolith so they can change independently?
+12.27	When do you need an interface and Strategy, and when is a method or a switch enough?
+12.28	Does a local Observer or Spring event give reliable sending after commit?
+12.29	Why shouldn't a JPA entity, an HTTP API DTO and the domain model always be one class?
+12.30	Think-through: a payment HTTP call runs inside the order transaction. Where do you draw the boundary?
+13.1	Git: merge vs rebase, cherry-pick, revert and reset, branching strategies
+13.2	Maven: lifecycle, dependency scopes, dependencyManagement and version conflicts
+13.3	Linux for backend developers: diagnostics on a server
+13.4	Scrum and Kanban: roles, ceremonies, estimation
+13.17	How do you turn a recurring retro complaint into a measurable improvement?
+13.5	Monitoring and observability: metrics, alerting, SLI/SLO/SLA
+13.6	Java profilers: JFR, async-profiler, VisualVM and finding bottlenecks
+13.7	CI/CD: how a pipeline works and what interviewers ask next
+13.18	The API contract keeps falling behind the service. What do you check before a release?
+13.8	How do you find the commit that introduced a regression with git bisect?
+13.9	After resolving a merge conflict the build is green, but behaviour broke. What do you check?
+13.10	Maven doesn't download a dependency. How do you tell a coordinates, repository or access problem apart?
+13.11	Why does NoSuchMethodError happen even though the project compiled fine?
+13.12	How does a parent POM differ from an aggregator, and how do you build one module with its dependencies?
+13.13	How do you investigate a transitive version conflict in Gradle and pin the fix?
+13.14	Why does the build work locally but fail on CI or after running on Java 17?
+13.19	How do you prove the build on the production stand is the same one that was tested?
+13.20	A user sees the bug, but everything works on the test stand. How do you narrow the search?
+13.15	Think-through: how do you rename an API field and a DB column during a rolling deployment?
+13.16	After a release p99 went up, but CPU is low. How do you find the cause without random restarts?
+14.15	How to behave during live coding
+14.1	Big O: how to estimate an algorithm's complexity
+14.12	FizzBuzz and what it really checks
+14.2	Reverse a string and check for a palindrome
+14.3	Two Sum: find a pair of numbers with a given sum
+14.4	Check that the brackets in a string are balanced
+14.5	Find duplicates in an array
+14.24	Find the first non-repeating element, keeping the order
+14.25	Remove duplicates from a sorted array in place
+14.26	Rotate an array by k positions
+14.27	Merge two sorted arrays without sorting again
+14.6	Binary search: iterative and recursive
+14.9	Frequency analysis: count words and print the top N
+14.10	Typical Stream API tasks
+14.20	Anagrams and the missing number in an array
+14.28	The longest substring without repeating characters
+14.29	The maximum sum of a contiguous subarray
+14.30	Count subarrays with a given sum using prefix sums
+14.31	Merge overlapping intervals
+14.7	Reverse a singly linked list
+14.8	Find the N-th element from the end of a singly linked list
+14.16	Detect a cycle in a singly linked list: Floyd's algorithm
+14.17	Binary trees: traversals and checking for a BST
+14.18	LCA: lowest common ancestor and path sum
+14.32	The shortest path in an unweighted graph and rebuilding the route
+14.11	Fibonacci numbers: recursion, memoization, iteration
+14.33	The minimum number of coins: why greedy needs a proof
+14.13	A thread-safe counter and producer-consumer
+14.14	An LRU cache on LinkedHashMap
+14.19	SQL tasks: second-highest salary, top-N per group, running total
+14.21	SQL: handling duplicates and self-joins
+14.22	SQL: gaps and islands, and the latest records
+14.23	SQL: conditional aggregation and reshaping the output
+15.1	How to answer "review this code"
+15.10	How to run code reviews in a team
+15.4	Snippet: equals, hashCode and collections
+15.14	Snippet: removing elements while iterating
+15.15	Which lines remain in the result of firstTen?
+15.16	In what order will the dispatcher show requests with different priorities?
+15.17	Who can change the team's members after the DTO is created?
+15.18	How do you build an index of states from a change history?
+15.19	When do you need to call an external service for a value?
+15.21	What remains in the list after removing the one?
+15.7	Snippet: BigDecimal and money
+15.8	Snippet: strings and dates
+15.9	Snippet: Optional and the Stream API
+15.22	In what order will the dispatcher show the nearest jobs?
+15.23	How do you truncate a name for export?
+15.24	Where do you add a new departure time?
+15.2	Snippet: a multithreaded singleton and a counter
+15.3	Snippet: resources and exceptions
+15.20	What happens to reading the report a second later?
+15.12	Will two opposite transfers complete?
+15.13	Task: an ATM
+15.5	Snippet: JPA and Spring
+15.6	Snippet: a REST API controller
+15.11	Snippet: external calls inside @Transactional
+16.1	How do you hand reading a file over to a worker thread?
+16.2	What does a client of a busy pool get when it submits a job?
+16.3	How many partner requests can still run after cancellation?
+16.4	How will the pool behave with a hundred concurrent requests?
+16.5	Which route configuration will a request see during an update?
+16.6	What value will the cache return after the entry is updated?
+16.7	How do you return a snapshot of one client's events?
+16.8	How do you save a draft that two authors edit?
+16.9	Which handler gets the next job from the queue?
+16.10	How much memory will importing a million rows take?
+16.11	How do you get a page of orders with all their items?
+16.12	How do you pick the first hundred distinct ids from a file?
+16.13	Which language will the pool's next task see?
+16.14	What will updating a busy report return?
+16.15	How many points will the parallel calculation award?
+17.1	Who can delete a batch of drafts?
+17.2	Which responses of the report service will the client handle?
+17.3	Which tokens will the payment API accept?
+17.4	When can you confirm the bonus notification?
+17.5	What data will be kept in the login log?
+17.6	How do you upload a file with a five-megabyte limit?
+17.7	What do you check before publishing files from a ZIP?
+17.8	What will the client see after a registration error?
+17.9	How do you retry a payment after a timeout?
+17.10	When do you acknowledge processing of a Kafka message?
+17.11	Whose permissions count for a delayed export?
+17.12	When are the payment mark and the audit record saved?
+18.1	The key shows up when iterating, but lookup doesn't find it
+18.2	Why did switching from HashSet to TreeSet change the number of sums?
+18.3	Overloading with null: the app broke after a method was added
+18.4	An immutable list didn't keep a snapshot of the order
+18.5	Which exception gets lost when closing resources?
+18.6	The sequential reduce gave the right answer, the parallel one a different one
+18.7	volatile published the result but didn't save the counter
+18.8	Two AtomicIntegers broke the warehouse invariant
+18.9	The pool hung without a single synchronized
+18.10	The next request got the previous request's tenant
+18.11	CompletableFuture reported a timeout, but the work goes on
+18.12	10,000 virtual threads, 20 database connections
+18.13	shutdownNow was called, but the application doesn't stop
+18.14	READ COMMITTED and the last seat on the flight
+18.15	REPEATABLE READ kept the snapshot but broke the on-call rule
+18.16	The "user doesn't exist" check passed twice
+18.17	Every page is sorted, but the export lost rows
+18.18	saveAndFlush succeeded, the email was sent, the order vanished
+18.19	A public transactional method ran only partly
+18.20	The exception was caught, but the commit still didn't happen
+18.21	REQUIRES_NEW blocked all the connections
+18.22	The transaction rolled back, but the async write stayed
+18.23	The outbox published the event but lost the acknowledgement
+18.24	HTTP timeout: was the order not created, or was the response lost?
+18.25	Three levels of retry turned one request into 27
+18.26	A pool of 16 threads ate the whole heap
+18.27	The subscription test fails only at night and on CI
+18.28	CPU is at 15%, but p99 grew from 100 ms to 8 seconds
+19.1	Tell me about yourself
+19.2	Why are you leaving your current job?
+19.3	Tell me about your hardest project or task
+19.4	Tell me about a conflict in your team and how you resolved it
+19.5	Tell me about a mistake or failure of yours
+19.6	Have you worked with legacy and other people's code?
+19.7	How do you estimate tasks, and what do you do when you're running late?
+19.8	How do you feel about code review?
+19.21	How do you pick your first task in a team whose service is already in production?
+19.22	How do you split a big feature so the first result can be checked with users?
+19.23	How do you give a colleague feedback if their tasks keep stalling at handover?
+19.24	What do you do when two teams both ask you to do their task first?
+19.9	Where do you want to grow in the next 2–3 years?
+19.10	Your strengths and weaknesses
+19.11	Salary expectations: how to discuss money
+19.12	What questions to ask the employer
+19.13	Why our company? What do you know about us?
+19.25	How do you show your sprint result if your work was backend-only?
+19.14	An incident in production: what will you do?
+19.15	How do you talk about a project if others set up the architecture and infrastructure?
+19.16	What do you do if a task says "make it fast and convenient" with no criteria?
+19.17	How do you handle a technical disagreement when someone else makes the final call?
+19.18	Think-through: a review has blocked the release for two days. How do you agree on an outcome?
+19.19	How do you help a less experienced colleague and hand over a service without staying its only owner?
+19.20	How do you talk about an incident if the cause is unknown or you took part in only part of the analysis?
