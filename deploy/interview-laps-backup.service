@@ -1,0 +1,11 @@
+# Daily backup of the Interview Laps database into data/backups (the newest 30 are kept).
+# Started by interview-laps-backup.timer. Replace YOUR_USER and the folder.
+[Unit]
+Description=Interview Laps backup
+
+[Service]
+Type=oneshot
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/another-interview-prep
+ExecStart=/usr/bin/python3 /home/YOUR_USER/another-interview-prep/laps backup
+UMask=0077

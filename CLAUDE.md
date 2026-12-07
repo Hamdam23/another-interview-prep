@@ -5,22 +5,33 @@ The user works through Sergey Chamkin's Java interview questions
 Claude asks one question at a time in chat. The user answers, often by voice typing. Claude grades the answer and stores it.
 Every answer is kept: the first one, each re-ask, and each later lap.
 
-Answers live in the database of the **Interview Laps** page. The page shows progress and runs review sessions.
+Answers live in the Interview Laps database on this server, `data/laps.db`. Read and write it with `./laps` from this folder.
+The **Interview Laps** page shows progress and runs review sessions. Its address is `LAPS_URL` in `data/laps.env`, and it updates live when `./laps` writes.
+Setting the server up is in [DEPLOY.md](DEPLOY.md).
 
-- Page: https://claude.ai/artifact/SReDCN2ChL25UA3LxxcobG
-- Slug for the database tools: `cde53fa5-f3cb-4e61-a3db-8db38fa62643`
-- Tools: `db_get`, `db_list`, `db_query` and `db_write` from the claude-artifacts connector. Notion is no longer used.
+## The laps command
+
+| Command | What it prints |
+|---|---|
+| `./laps status` | The lap, the chapter, and each chapter's status and next question. |
+| `./laps chapter N` | Chapter N in file order: each attempt's score, number of mistakes, open follow-ups and last re-ask date. |
+| `./laps bank QID` | The bank entry: `titleEn`, `titleRu`, `section`, `bodyRu` (the reference answer, in Russian), `prevId`, `nextId`. |
+| `./laps get PATH` | One document with its `version`. |
+| `./laps list COLLECTION` | A collection's documents. `--where chapter=2` filters, `--fields qid,score,wrong` trims. |
+| `./laps write` | Applies write ops from stdin, all or nothing (below). |
+| `./laps today` | Today's date in the user's time zone, `YYYY-MM-DD`. |
+| `./laps now` | An ISO timestamp for `updatedAt`. |
+| `./laps doctor` | Checks the setup. |
 
 ## The question bank
 
 - `app/bank/index.json` lists the chapters in order. Each chapter lists its questions **in file order**: `id`, `en` (English title), `ru` (Russian title) and `s` (section index).
-- `app/bank/chNN.json` has one entry per question in `questions[id]`:
+- `app/bank/chNN.json` has one entry per question in `questions[id]`. `./laps bank QID` prints one entry:
   - `bodyRu`: the bank's reference answer, in Russian.
   - `nextId` and `prevId`: the neighbours in file order.
   - `source`: the GitHub link.
   - `titleEn` and `section`.
-- A question id is `<chapter>.<number in the repo file>`, for example `1.39`. File order is not numeric order: chapter 1 starts 1.2, 1.6, 1.31. Always go by `index.json` or `nextId`.
-- Outside this repo, the page has the same files. Read them with the artifacts `read_file` tool (`bank/index.json`, `bank/ch02.json`), or read the chapter's Markdown file on GitHub.
+- A question id is `<chapter>.<number in the repo file>`, for example `1.39`. File order is not numeric order: chapter 1 starts 1.2, 1.6, 1.31. Always go by `nextId`, `./laps chapter N` or `index.json`.
 
 ## Database
 
@@ -45,7 +56,7 @@ Answers live in the database of the **Interview Laps** page. The page shows prog
 | Field | Value |
 |---|---|
 | `qid`, `chapter`, `lap` | For example `"2.13"`, `2`, `1` |
-| `date` | The day it was asked, `YYYY-MM-DD` |
+| `date` | The day it was asked, `YYYY-MM-DD` (`./laps today`) |
 | `title` | The English title |
 | `question` | The question as asked |
 | `answer` | The user's answer, word for word |
@@ -65,23 +76,27 @@ Strings are Markdown, with code in backticks. Keep these field names: the page r
 
 ## A session
 
-1. Read `meta/state` with `db_get`. Take `lap`, `chapter`, and that chapter's `status` and `next`.
+1. Run `./laps status`. Take `lap`, `chapter`, and that chapter's `status` and `next`.
    - If `next` is set, ask that question.
    - If `status` is `review`, run the end-of-chapter review (below).
    - If the user names a question or a chapter, go with that.
 2. Ask the question in English, the way an interviewer would put it. The English title is a hint, not the question. Ask one question at a time, give no hints, and wait for the answer.
-3. Grade the answer (below) and give the feedback in chat.
-4. Write the attempt with `set` on `laps/{lap}/attempts/{qid}`. The document is new, so no `ifVersion`.
+3. Grade the answer (below) against `./laps bank QID`, and give the feedback in chat.
+4. Save it with one `./laps write`:
+   - `set` the attempt on `laps/{lap}/attempts/{qid}`. The document is new, so no `ifVersion`.
+   - In the same write, `update` `meta/state` with `ifVersion` from a fresh `./laps get meta/state`. Set the chapter's `next` to the question's `nextId`, and set `updatedAt`.
    - If that lap already has an attempt for the question, don't replace it. Add the answer to its `reviews` instead.
    - If the user answers a follow-up right away, store it as a review entry and mark that follow-up done.
-5. Move the pointer with `update` on `meta/state`, using `ifVersion` from a fresh `db_get`. Set the chapter's `next` to the question's `nextId`, and set `updatedAt`:
-   ```json
-   {"op": "update", "path": "meta/state", "ifVersion": 7, "data": {
-     "laps": {"1": {"chapters": {"3": {"status": "in progress", "next": "3.5"}}}},
-     "updatedAt": "2026-12-04T18:20:00Z"}}
+   ```bash
+   ./laps write <<'EOF'
+   [{"op": "set", "path": "laps/1/attempts/3.4", "data": {"qid": "3.4", "chapter": 3, "lap": 1, "date": "2026-12-07", "title": "…", "question": "…", "answer": "…", "score": 7, "level": "Middle", "summary": "…", "wrong": [], "missing": ["…"], "repo": ["…"], "senior": ["…"], "followUps": {"f1": {"text": "…", "done": false}}, "reviews": {}, "source": "chat"}},
+    {"op": "update", "path": "meta/state", "ifVersion": 7, "data": {
+      "laps": {"1": {"chapters": {"3": {"status": "in progress", "next": "3.5"}}}},
+      "updatedAt": "2026-12-07T18:20:00Z"}}]
+   EOF
    ```
    After the chapter's last question, set `status: "review"`, `next: null`, and `reviewStartedAt` to today.
-6. Go on to the next question, unless the user wants to discuss this one first.
+5. Go on to the next question, unless the user wants to discuss this one first.
 
 ## Grading
 
@@ -106,7 +121,7 @@ Score each answer 0–10 against the bank answer (`bodyRu`) and what a Java inte
   7. One or two follow-up questions.
 - Write in plain English, with code in backticks.
 - Judge the Java, not the English. Answers are often voice-typed, so read through misheard words. Note them in `answerNote`, for example ``("row" = `Throwable`, a voice-typing slip.)``.
-- Keep the same bar as the earlier attempts. If unsure, read a few of them with `db_list laps/1/attempts`.
+- Keep the same bar as the earlier attempts. If unsure, read a few of them with `./laps list laps/1/attempts --where chapter=N`.
 
 ## Re-asks and follow-ups
 
@@ -117,22 +132,24 @@ Score each answer 0–10 against the bank answer (`bodyRu`) and what a Java inte
 - Mark an answered follow-up done with `followUps.fN: {done: true, doneAt: "YYYY-MM-DD"}`.
 - On the page, a graded re-ask becomes the question's latest score. That score decides whether the question counts as weak (4 or lower).
 - One `update` can do both. Nested maps merge, so the other reviews and follow-ups stay:
-  ```json
+  ```bash
+  ./laps write <<'EOF'
   {"op": "update", "path": "laps/1/attempts/2.4", "ifVersion": 2, "data": {
     "reviews": {"r20261203n01": {"date": "2026-12-03", "source": "chat", "score": 7, "level": "Middle",
       "text": "End-of-chapter re-ask: 7/10 (Middle). …", "answer": "…"}},
     "followUps": {"f1": {"done": true, "doneAt": "2026-12-03"}}}}
+  EOF
   ```
 - The page writes its own review entries, with `source: "app"` and a `rating` (`again`, `hard`, `good` or `easy`).
 
 ## End-of-chapter review
 
-Go through the chapter's attempts in file order. Find them with `db_query` on `laps/{lap}/attempts` where `chapter` is the chapter number, or with `db_list`.
+`./laps chapter N` lists the chapter's attempts in file order. For each one it shows `wrong` (the number of mistakes), `openFollowUps`, `lastReview` and `reviewedSinceStart`.
 
-1. Re-ask the questions whose answers had factual mistakes (`wrong` not empty).
-2. Ask the open follow-ups (`done: false`).
+1. Re-ask the questions whose answers had factual mistakes (`wrong` above 0).
+2. Ask the open follow-ups. Read their text with `./laps get laps/{lap}/attempts/{qid}`.
 
-Skip anything already covered since `reviewStartedAt`, meaning it has a `reviews` entry dated that day or later. Store each answer as above.
+Skip anything already covered since `reviewStartedAt`, meaning `reviewedSinceStart` is true. Store each answer as above.
 
 When the review is done:
 
@@ -148,29 +165,36 @@ When the review is done:
   - Set `laps.{lap}.startedAt`.
   - Set `chapter` (the user picks, usually 1), and that chapter's `status` and `next`.
 - Attempts go to `laps/{lap}/attempts/{qid}`.
-- Ask the question first. Then read the earlier laps' attempts of it (`laps/{k}/attempts/{qid}`) and write `compare`: what improved, what is still missing, and the earlier scores against this one.
+- Ask the question first. Then read the earlier laps' attempts of it (`./laps get laps/{k}/attempts/{qid}`) and write `compare`: what improved, what is still missing, and the earlier scores against this one.
 - Never show an earlier answer before the user has answered.
 
 ## Writing to the database
 
-- Three ways to write:
+- `./laps write` reads JSON from stdin: a list of ops, one op, or `{"ops": [...]}`. All ops apply together or none do. Pass it in a quoted heredoc (`<<'EOF'`) so the shell leaves `$` and backticks in answers alone.
+- Three ops:
   - `set` replaces a whole document.
   - `update` merges into an existing document: nested maps merge, and arrays are replaced whole.
-  - `{"__delete__": true}` as a field's value removes that field.
-- Every op on an existing document needs `ifVersion`: the `version` from your latest `db_get`, `db_list` or `db_query`, or from your last write's result. If a write is refused because the version changed, read the document again and resend.
-- Send one `db_write` at a time, with at most 50 ops. Wait 2 seconds after a call with many ops.
-- Dates are `YYYY-MM-DD` in the user's day. `updatedAt` is an ISO timestamp.
+  - `delete` removes a document. Don't delete answers.
+- `{"__delete__": true}` as a field's value removes that field.
+- Every op on an existing document needs `ifVersion`: the `version` from your latest `./laps get` or `./laps list`, or from your last write's result. `./laps write` refuses the op otherwise.
+- If a write fails with `conflict`, the document changed since you read it, for example from the page. Read it again and resend.
+- Dates are `YYYY-MM-DD` in the user's day (`./laps today`). `updatedAt` is an ISO timestamp (`./laps now`).
 - Never remove or overwrite an earlier answer. To fix a mistake in an attempt, `update` that field only.
 - `srs/*` and `meta/imports` belong to the page.
 
 ## Changing the page
 
-- The page's files are in `app/`: `index.html`, `app.js`, `app.css`, `bank/` and `seed/`.
-- To republish, use the artifacts `publish_files` tool on the same slug, with `base_version` from `get_artifact`. List only the changed files; the others are kept. The database capabilities stay declared.
-- When the question repo changes, rebuild the bank, then republish `bank/`:
+- The page's files are in `app/`: `index.html`, `app.js`, `app.css`, `runtime.js`, `bank/` and `seed/`. The server reads them on every request, so a change shows on reload.
+- `app/runtime.js` gives `app.js` the services it had as a claude.ai artifact (`window.claude.use`): the database, grading, dictation and downloads, all from this server.
+- The server is in `server/`: `lapsdb.py` (storage), `web.py` (HTTP, sign-in, API, live updates), `grader.py` (grading through `claude -p`), `cli.py` (`./laps`). Run its tests with `python3 -m unittest discover -s server/tests`. After a change, restart it with `sudo systemctl restart interview-laps`.
+- When the question repo changes, rebuild the bank:
   ```bash
   python3 scripts/build_bank.py /path/to/java-interview-questions-chamkin
   ```
   English titles for new questions go in `sources/titles-en.tsv`.
-- `app/seed/notion-lap1.json` comes from the Notion export in `sources/notion/`, built by `scripts/import_notion.py sources/notion/*.md`. The page imports it once, from Data → Import Notion history.
-- For a chat outside this repo, the page's Data tab has a short copy of these instructions to paste into the chat or a project.
+- `app/seed/notion-lap1.json` comes from the Notion export in `sources/notion/`, built by `scripts/import_notion.py sources/notion/*.md`. The page can import it from Data → Import Notion history.
+- For a Claude Code session started outside this folder, the page's Data tab has a short copy of these instructions to paste in.
+
+## The old claude.ai page
+
+The answers used to live in a claude.ai artifact's database (https://claude.ai/artifact/SReDCN2ChL25UA3LxxcobG). They moved here on 2026-12-07 (`migration/`). Don't write to that database any more.

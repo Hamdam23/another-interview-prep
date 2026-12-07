@@ -1,0 +1,24 @@
+# Interview Laps web server. Listens on 127.0.0.1:8787 (data/laps.env); Caddy serves it over HTTPS.
+# Replace YOUR_USER and the folder, copy to /etc/systemd/system/, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now interview-laps
+[Unit]
+Description=Interview Laps (Java interview prep page)
+After=network.target
+
+[Service]
+Type=simple
+# The account that owns the repository folder and runs Claude Code: grading on the page
+# uses that account's Claude Code sign-in, and ./laps writes the same database file.
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/another-interview-prep
+ExecStart=/usr/bin/python3 /home/YOUR_USER/another-interview-prep/laps serve
+Restart=on-failure
+RestartSec=3
+UMask=0077
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

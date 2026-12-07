@@ -1,11 +1,14 @@
 /* Interview Laps: the review page for the Chamkin Java question bank.
-   The bank is static (bank/, built by scripts/build_bank.py). Answers live in this artifact's db:
+   The bank is static (bank/, built by scripts/build_bank.py). Answers live in a document database:
    meta/state, meta/imports, laps/{lap}/attempts/{qid}, srs/{qid}. Claude writes the attempts from chat;
-   this page shows them, runs review sessions and keeps the review schedule. */
+   this page shows them, runs review sessions and keeps the review schedule.
+   It runs as a claude.ai artifact, where window.claude is the artifact runtime, or on your own server,
+   where runtime.js provides window.claude and sets window.LAPS_HOST. */
 {
 'use strict';
 
-const APP_URL = 'https://claude.ai/artifact/SReDCN2ChL25UA3LxxcobG';
+const HOST = window.LAPS_HOST || null;
+const APP_URL = HOST ? HOST.origin + '/' : 'https://claude.ai/artifact/SReDCN2ChL25UA3LxxcobG';
 const GH = 'https://github.com/Hamdam23/java-interview-questions-chamkin/blob/main/';
 const LEVELS = [
   {cls: 'l0', name: 'not there yet', min: 0, range: '0–2'},
@@ -324,7 +327,7 @@ async function withRetry(fn) {
 }
 function writeErr(e) {
   const c = e && e.code;
-  if (c === 'invalid_argument') { if (S.canWrite !== true) S.canWrite = false; return 'This view can’t save changes. Only the page owner or an editor can.'; }
+  if (c === 'invalid_argument' && !HOST) { if (S.canWrite !== true) S.canWrite = false; return 'This view can’t save changes. Only the page owner or an editor can.'; }
   if (c === 'quota_exceeded') return 'The database is full: ' + str(e.message);
   if (c === 'resource_exhausted') return 'Too many saves at once. Wait a moment and try again.';
   if (OFF.includes(c) || c === 'revoked') return 'Saving isn’t available in this view.';
@@ -462,7 +465,7 @@ function vToday() {
   if (!S.db) lede.push('Browse the bank here; your answers show up when the page runs in Claude.');
   return `<section class="band hero">
   <h1>${loading ? 'Loading your answers…' : `Lap ${lap}: ${got.length} of ${S.order.length} questions answered`}</h1>
-  <p class="lede">${lede.join(' ') || 'Answer questions in chat with Claude; each answer lands here with its score and feedback.'}</p>
+  <p class="lede">${lede.join(' ') || (HOST ? 'Answer questions in Claude Code on your server; each answer lands here with its score and feedback.' : 'Answer questions in chat with Claude; each answer lands here with its score and feedback.')}</p>
   <div class="figs">
     <div class="fig"><b>${avg != null ? fmtScore(round1(avg)) : '–'}</b><span>average first score${avg != null ? ' · ' + esc(levelOf(avg).name) : ''}</span></div>
     <div class="fig"><b>${weak}</b><span>weak answers, scored ${WEAK} or lower</span></div>
@@ -535,7 +538,7 @@ function chatCard(nx) {
     <p class="small muted">Lap ${nx.lap} · chapter ${nx.ch}, ${esc(nx.c.titleEn)}${nx.status ? ' · ' + esc(nx.status) : ''}</p>
     ${promptBox(chatPrompt(nx.lap, nx.ch, nx.status, nx.next))}
     ${paused.map(p => `<p class="small">Chapter ${p.ch} is paused${p.next ? ` at <a href="#${hashOf(p.next)}">${esc(p.next)}</a>` : ''}.</p>${promptBox(chatPrompt(nx.lap, p.ch, 'paused', p.next))}`).join('')}
-    <p class="small muted">Paste it into a chat with Claude. Claude asks, grades your answer and saves it here.</p></div>`;
+    <p class="small muted">${HOST ? 'Paste it into Claude Code on your server, started in the repository folder.' : 'Paste it into a chat with Claude.'} Claude asks, grades your answer and saves it here.</p></div>`;
 }
 
 function reviewCard(lap) {
@@ -732,7 +735,7 @@ function vSetup() {
   ${S.db ? '' : '<p class="muted">Sessions need your saved answers, which aren’t available in this view.</p>'}
   <h2>How the rating works</h2>
   <ul class="how"><li><b>Again</b>: back tomorrow, and once more at the end of this session.</li><li><b>Hard</b>: back a little later than last time.</li><li><b>Good</b>: in 2 days, then 5, then the gap keeps growing.</li><li><b>Easy</b>: in 4 days, then much later.</li></ul>
-  <p class="small muted">${S.sample && !S.sampleOff ? 'Grading with Claude uses your own Claude usage; the first time, Claude asks you to allow it. ' : ''}Typed answers, grades and ratings are saved with the question’s latest lap answer, so Claude sees them in chat too.</p>
+  <p class="small muted">${S.sample && !S.sampleOff ? (HOST ? 'Grading runs the Claude Code on your server and counts toward its Claude usage. ' : 'Grading with Claude uses your own Claude usage; the first time, Claude asks you to allow it. ') : ''}Typed answers, grades and ratings are saved with the question’s latest lap answer, so Claude sees them in chat too.</p>
 </section>`;
 }
 
@@ -793,6 +796,7 @@ function vDone() {
 
 /* Data */
 function protocolText() {
+  if (HOST) return serverProtocol();
   const lines = ['Interview Laps: Java interview prep on Sergey Chamkin’s question bank.'];
   if (APP_URL) lines.push(`Page: ${APP_URL}`);
   lines.push(
@@ -806,6 +810,22 @@ function protocolText() {
     '6. After the chapter’s last question, set its status to "review", next to null and reviewStartedAt to today. The review re-asks, in file order, the answers with mistakes (wrong[] not empty) or open follow-ups, skipping any re-asked since reviewStartedAt. Then put a short chapter summary in note, set status "done", and ask me which chapter is next: a paused one or the next in order.',
     'Answers to follow-ups and re-asks go into that attempt’s reviews as r<YYYYMMDD>n<NN>: {date, text, score?, source "chat"}; a follow-up I answered gets done: true and doneAt. A write to an existing document needs ifVersion from a fresh read.');
   return lines.join('\n');
+}
+
+function serverProtocol() {
+  return [
+    'Interview Laps: Java interview prep on Sergey Chamkin’s question bank.',
+    `Page: ${APP_URL}`,
+    'Run Claude Code in the repository folder on the server. Keep all progress in the page’s database with ./laps (./laps help lists the commands).',
+    '',
+    '1. ./laps status shows the lap, the chapter, and each chapter’s status and next question id (like "1.39"). Status "review" means step 6.',
+    '2. Ask that question in English, one at a time, and wait for my answer.',
+    '3. Grade it 0-10 against the bank answer (./laps bank <id>: bodyRu, in Russian): 0-2 not there yet, 3-4 Junior, 5-6 Junior+, 7 Middle, 8 Middle+, 9-10 Senior. Say what was wrong and what was missing.',
+    '4. Write laps/<lap>/attempts/<id> with ./laps write: qid, chapter, lap, date (./laps today), title, question, answer (my words, verbatim), score, level, summary, wrong[], missing[], repo[], senior[], followUps {f1: {text, done: false}}, reviews {}, source "chat". From lap 2 on, add compare: what changed since the earlier laps.',
+    '5. In the same write, update meta/state with ifVersion from ./laps get meta/state: set laps[lap].chapters[chapter].next to the bank entry’s nextId, and updatedAt (./laps now).',
+    '6. After the chapter’s last question, set its status to "review", next to null and reviewStartedAt to today. ./laps chapter <n> lists, in file order, the answers with mistakes (wrong) or open follow-ups to re-ask, and which were already re-asked since reviewStartedAt. Then put a short chapter summary in note, set status "done", and ask me which chapter is next: a paused one or the next in order.',
+    'Answers to follow-ups and re-asks go into that attempt’s reviews as r<YYYYMMDD>n<NN>: {date, text, answer, score?, level?, source "chat"}; a follow-up I answered gets done: true and doneAt. ./laps write refuses an op on an existing document without ifVersion from a fresh read.',
+  ].join('\n');
 }
 
 function restoreHtml() {
@@ -824,7 +844,7 @@ function vData() {
   const imp = obj(obj(S.imports).notion);
   return `<section class="band">
   <h1>Your data</h1>
-  <p class="lede">${S.db ? `${plural(total, 'record')} in this page’s private database. Claude writes your answers here from chat; this page adds review results.` : 'The database isn’t available in this view.'}</p>
+  <p class="lede">${S.db ? `${plural(total, 'record')} in ${HOST ? 'your server’s database' : 'this page’s private database'}. Claude writes your answers here from chat; this page adds review results.` : 'The database isn’t available in this view.'}</p>
   <div class="cards3">
     <div class="card"><h3>Notion history</h3>${str(imp.at) ? `<p>Imported ${esc(fmtDate(imp.at))}: ${plural(num(imp.attempts) || 0, 'answer')} written${num(imp.skipped) ? `, ${imp.skipped} already here` : ''}.</p>` : '<p>Your lap 1 answers from Notion ship with this page. Importing adds the ones that aren’t here yet and never overwrites.</p>'}
       ${S.db ? (S.importing ? importBtn() : str(imp.at) ? `<button class="btn ghost" type="button" data-act="import"${S.lapReady.has(1) && S.canWrite !== false ? '' : ' disabled'}>Import again (adds missing only)</button>` : importBtn()) : ''}</div>
@@ -835,15 +855,16 @@ function vData() {
   <table><tbody>${laps.map(([l, n]) => `<tr><td>Lap ${l} answers</td><td class="num">${n}</td></tr>`).join('')}<tr><td>Review schedule entries</td><td class="num">${S.srs.size}</td></tr><tr><td>Progress pointer (meta/state)</td><td class="num">${S.state ? 'set' : 'not set'}</td></tr></tbody></table>
   <h2>How the chat connection works</h2>
   <ol class="how">
-    <li>In a chat with Claude, ask to continue the interview. Claude reads the progress pointer here, asks the next question and grades your answer.</li>
+    <li>${HOST ? 'In Claude Code on your server, in the repository folder, ask to continue the interview.' : 'In a chat with Claude, ask to continue the interview.'} Claude reads the progress pointer here, asks the next question and grades your answer.</li>
     <li>Claude saves the answer as one record per lap: your exact words, the score, what was wrong or missing, the repo answer, senior extras and follow-ups.</li>
     <li>On lap 2 the same question gets a second record beside the first, with a note on what changed, so every answer you ever gave stays.</li>
     <li>After a lap, run a review session here. What you type, Claude’s grade and your rating are added to that question’s latest record.</li>
   </ol>
   <h3>Instructions for a new chat</h3>
-  <p>Claude Code sessions in the another-interview-prep repository read these from CLAUDE.md. For any other chat, paste them in first.</p>
+  <p>${HOST ? 'Claude Code reads these from CLAUDE.md when it runs in the repository folder on your server. For a session started anywhere else, paste them in first.' : 'Claude Code sessions in the another-interview-prep repository read these from CLAUDE.md. For any other chat, paste them in first.'}</p>
   <pre class="proto"><code>${esc(protocolText())}</code></pre>
   <div class="btns"><button class="btn ghost" type="button" data-act="copy" data-text="${esc(protocolText())}">Copy instructions</button></div>
+  ${HOST ? '<h2>This browser</h2><form class="btns" method="post" action="/logout"><button class="btn ghost" type="submit">Sign out</button></form>' : ''}
 </section>`;
 }
 
@@ -1003,7 +1024,7 @@ async function grade() {
     else if (OFF.includes(c)) { S.sampleOff = true; toast('Grading with Claude isn’t available here. Rate yourself instead.'); }
     else if (c === 'rate_limited') rv.gradeErr = e.reason === 'usage_limit' ? 'You’ve reached your Claude usage limit. Rate yourself for now.' : 'Claude is busy. Try again in a minute, or rate yourself.';
     else if (c === 'invalid_json') rv.gradeErr = 'Claude’s reply couldn’t be read as a grade. Try again.';
-    else if (c === 'session_expired') rv.gradeErr = 'Sign in to Claude again to grade.';
+    else if (c === 'session_expired') rv.gradeErr = HOST ? 'Claude Code on the server isn’t signed in. Run claude there to sign in, or rate yourself.' : 'Sign in to Claude again to grade.';
     else if (c === 'prompt_too_large') rv.gradeErr = 'That answer is too long to grade here.';
     else rv.gradeErr = 'Grading didn’t finish. Try again, or rate yourself.';
   }

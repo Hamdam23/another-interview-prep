@@ -1,0 +1,23 @@
+# Interview Laps behind Caddy.
+# Replace laps.example.com with your domain. Its DNS A/AAAA record must point at this server,
+# and ports 80 and 443 must be open: Caddy then gets and renews the HTTPS certificate itself.
+# Add this block to /etc/caddy/Caddyfile, then:
+#   sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+#   sudo systemctl reload caddy
+
+laps.example.com {
+	# Live updates: a long-lived event stream, passed on at once, never compressed.
+	handle /api/events {
+		reverse_proxy 127.0.0.1:8787 {
+			flush_interval -1
+		}
+	}
+
+	# Everything else: the page, the sign-in and the API.
+	handle {
+		encode zstd gzip
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	header Strict-Transport-Security "max-age=31536000"
+}
