@@ -24,6 +24,8 @@ Clone the repository into the home folder of the account that runs Claude Code:
 git clone https://github.com/Hamdam23/another-interview-prep.git ~/another-interview-prep
 ```
 
+The repository is private, so the server needs a GitHub sign-in to clone it. Use `gh auth login` and then `gh auth setup-git`. Or add an SSH key to GitHub and clone `git@github.com:Hamdam23/another-interview-prep.git` instead.
+
 ```bash
 cd ~/another-interview-prep && git checkout helper/pensive-mendel-s8m78v
 ```
