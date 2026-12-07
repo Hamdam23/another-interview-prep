@@ -112,6 +112,13 @@ class WebTest(unittest.TestCase):
             'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'https://evil.example', 'Host': 'laps.example'})
         self.assertEqual(r.status, 403)
 
+    def test_opener_policy_only_on_secure_origins(self):
+        # Plain HTTP through the proxy (a bare IP with no certificate) gets no Cross-Origin-Opener-Policy.
+        for proto, expected in ((None, 'same-origin'), ('https', 'same-origin'), ('http', None)):
+            r, _ = self.request('GET', '/login', headers={'X-Forwarded-Proto': proto} if proto else None)
+            self.assertEqual(r.getheader('Cross-Origin-Opener-Policy'), expected, proto)
+            self.assertIn("frame-ancestors 'none'", r.getheader('Content-Security-Policy'))
+
     def test_wrong_password_and_rate_limit(self):
         headers = {'X-Forwarded-For': '203.0.113.9'}
         for _ in range(5):

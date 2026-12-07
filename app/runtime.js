@@ -234,7 +234,8 @@
 
   function dictation() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return null;
+    // Browsers allow the microphone only over HTTPS (or on localhost): over plain HTTP there is no Dictate button.
+    if (!SR || window.isSecureContext === false) return null;
     const on = {partial: [], final: [], state: []};
     const fire = (k, v) => on[k].forEach(f => { try { f(v); } catch (e) { console.error(e); } });
     let rec = null;

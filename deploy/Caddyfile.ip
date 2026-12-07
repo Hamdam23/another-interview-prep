@@ -1,0 +1,49 @@
+# Interview Laps behind Caddy on the server's IP address, for when there is no domain.
+# Replace 203.0.113.5 with the server's public IPv4 address (curl -4 -s https://ifconfig.me prints it).
+# Add ONE of the two blocks below to /etc/caddy/Caddyfile, then:
+#   sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+#   sudo systemctl reload caddy
+
+# 1. HTTPS on the IP: https://203.0.113.5
+# Let's Encrypt issues certificates for IP addresses. They last about 6 days and Caddy renews them
+# by itself. This needs Caddy 2.10.2 or later (caddy version) and ports 80 and 443 open to the internet.
+# If Caddy can't get the certificate (journalctl -u caddy), use block 2 instead.
+
+203.0.113.5 {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+
+	# Live updates: a long-lived event stream, passed on at once, never compressed.
+	handle /api/events {
+		reverse_proxy 127.0.0.1:8787 {
+			flush_interval -1
+		}
+	}
+
+	# Everything else: the page, the sign-in and the API.
+	handle {
+		encode zstd gzip
+		reverse_proxy 127.0.0.1:8787
+	}
+}
+
+# 2. Plain HTTP on the IP: http://203.0.113.5
+# Works with any Caddy 2 and needs only port 80. But the password and the answers travel
+# unencrypted, so use a password you use nowhere else. The page also has no Dictate button,
+# because browsers allow the microphone only over HTTPS.
+#
+# http://203.0.113.5 {
+# 	handle /api/events {
+# 		reverse_proxy 127.0.0.1:8787 {
+# 			flush_interval -1
+# 		}
+# 	}
+#
+# 	handle {
+# 		encode zstd gzip
+# 		reverse_proxy 127.0.0.1:8787
+# 	}
+# }

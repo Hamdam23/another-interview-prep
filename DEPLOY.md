@@ -13,7 +13,7 @@ These steps are written so that Claude Code on the server can follow them. Steps
 
 - Linux with Python 3.9 or later (for its time zone data). Nothing to `pip install`.
 - [Caddy 2](https://caddyserver.com/docs/install), running as the system service (`systemctl status caddy`).
-- A domain or subdomain whose DNS A/AAAA record points at the server, such as `laps.example.com`. Ports 80 and 443 must be open. The page needs a host of its own, not a sub-path.
+- A domain or subdomain whose DNS A/AAAA record points at the server, such as `laps.example.com`. With no domain, the server's public IP address works too (step 7). Ports 80 and 443 must be open. The page needs a host of its own, not a sub-path.
 - Claude Code, installed and signed in for the account that will run the service. It's needed only for **Grade with Claude** on the page.
 
 ## 1. Get the code
@@ -39,6 +39,8 @@ Ask the user for their time zone and the page's address. Answers are dated in th
 ```bash
 ./laps init --tz Asia/Tashkent --url https://laps.example.com
 ```
+
+With no domain, the address is the server's IP, such as `https://203.0.113.5` (see step 7).
 
 This creates `data/` (mode 700), `data/laps.db` and `data/laps.env`. `data/laps.env` holds the settings for `./laps` and the service; `data/` is not tracked by git.
 
@@ -123,6 +125,30 @@ curl -sI https://laps.example.com/healthz
 
 The `curl` should answer `HTTP/2 200`; the certificate can take a minute the first time. Then open the domain in a browser and sign in.
 
+### No domain: the server's IP address
+
+Use `deploy/Caddyfile.ip` instead, with `203.0.113.5` replaced by the server's public IPv4 address:
+
+```bash
+curl -4 -s https://ifconfig.me
+```
+
+The file has two blocks. Add one of them to `/etc/caddy/Caddyfile`:
+
+1. **HTTPS on the IP.** Try this first. Caddy gets a certificate for the IP from Let's Encrypt. That needs Caddy 2.10.2 or later (`caddy version`); update an older Caddy from [Caddy's own package repository](https://caddyserver.com/docs/install). After the reload, check that the certificate arrived:
+
+   ```bash
+   journalctl -u caddy -n 100 --no-pager | grep -i "certificate obtained"
+   ```
+
+   ```bash
+   curl -sI https://203.0.113.5/healthz
+   ```
+
+2. **Plain HTTP on the IP**, if Caddy can't get the certificate. The password and the answers then travel unencrypted, so the password should be one the user uses nowhere else. The page also has no Dictate button, because browsers allow the microphone only over HTTPS.
+
+Set `LAPS_URL` in `data/laps.env` to the address that works, `https://203.0.113.5` or `http://203.0.113.5`. If another site already answers on that IP, ask the user before changing it.
+
 ## 8. Daily backups (user: sudo)
 
 ```bash
@@ -166,7 +192,7 @@ Changes to files in `app/` show up on reload, without a restart.
 
 - The server listens on `127.0.0.1` only; Caddy is the only way in.
 - Every page, file and API call needs the sign-in. Only `/login` and `/healthz` are open.
-- The session cookie is signed, `HttpOnly`, `Secure` and `SameSite=Lax`, and lasts 30 days (`LAPS_SESSION_DAYS`).
+- The session cookie is signed, `HttpOnly`, `SameSite=Lax` and, over HTTPS, `Secure`. It lasts 30 days (`LAPS_SESSION_DAYS`).
 - After 5 wrong passwords from one address, that address waits 15 minutes.
 - The API refuses writes that don't carry the page's own header, so other sites can't post to it.
 - Responses send a strict Content-Security-Policy and `X-Frame-Options: DENY`.
@@ -181,3 +207,4 @@ Changes to files in `app/` show up on reload, without a restart.
 | The page doesn't update until you reload | the `handle /api/events` block in the Caddyfile |
 | No **Grade with Claude** button | `./laps doctor`, then the grading section above |
 | Dates are a day off | `LAPS_TZ` in `data/laps.env` |
+| No certificate for the IP | `caddy version` (2.10.2 or later), ports 80 and 443 open, `journalctl -u caddy -n 100`; or use the plain HTTP block |

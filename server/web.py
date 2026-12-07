@@ -42,7 +42,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' 
        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 HEADERS = [
     ('Content-Security-Policy', CSP), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
-    ('Referrer-Policy', 'same-origin'), ('Cross-Origin-Opener-Policy', 'same-origin'),
+    ('Referrer-Policy', 'same-origin'),
     ('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)'), ('X-Robots-Tag', 'noindex, nofollow'),
 ]
 LOGIN = """<!DOCTYPE html>
@@ -368,6 +368,16 @@ class Handler(BaseHTTPRequestHandler):
     def common_headers(self):
         for k, v in HEADERS:
             self.send_header(k, v)
+        if self.trustworthy():
+            # Browsers honour this only on secure origins, and log an error for it on plain HTTP.
+            self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+
+    def trustworthy(self):
+        """Whether the browser sees a secure origin: HTTPS through the proxy, or a direct local visit."""
+        if self.client_address[0] not in TRUSTED:
+            return False
+        proto = self.headers.get('X-Forwarded-Proto', '').strip().lower()
+        return proto == 'https' if proto else True
 
     def send_bytes(self, status, data, ctype, extra=(), head=False):
         self.send_response(status)
